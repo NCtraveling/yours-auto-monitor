@@ -163,7 +163,7 @@ LARK_DEDUP_TABLE_ID=table_id_here
 
 输入：用户引用的 `.md` / `.txt` / `.csv` / `.json` 文件，或包含这些文件的目录。
 
-输出：一份归一化的监控需求摘要，至少包含 `task_name`、`topic`、`entities`、`source_catalog`、`columns`、`keywords`、`known_frequency`、`known_delivery`、`missing_fields`。
+输出：一份归一化的监控需求摘要，必须使用固定字段：`task_name`、`topic`、`entities`、`columns`、`direct_urls`、`wechat_sources`、`platform_sources`、`cross_queries`、`known_frequency`、`known_delivery`、`known_output_format`、`dedup_backend`、`missing_fields`、`conflicts`。
 
 ```
 1. 列出用户给出的所有文件；目录输入按文件名排序读取，忽略隐藏文件和备份文件。
@@ -174,14 +174,25 @@ LARK_DEDUP_TABLE_ID=table_id_here
    d. 运行约束：频率、交付渠道、输出格式、排除规则、语言。
 3. 将文件名作为语义线索：
    - `栏目说明.md` → `columns` 和输出栏目模板
-   - `信源清单.md` → `source_catalog` 和 `direct_urls`
+   - `信源清单.md` → `direct_urls` / `wechat_sources` / `platform_sources`，按下方分类表拆分
    - `重点关注*名单.md` / `药企名单*.md` → `entities` 和 priority
    - 单文件中出现的“网页抓取关键词” → `cross_queries`
    - 单文件中出现的“公众号名称” → `wechat_sources`，不得伪造 URL
 4. 对照 Phase 0 九项清单，只追问 `missing_fields`；资料中已经明确的信息不得重复询问。
 5. 若资料冲突，列出冲突字段、冲突来源文件和候选值，让用户选择；不得自行吞掉冲突。
-6. 若可写入文件，将摘要保存为 `{agent}/scripts/{task_name}_brief.md`；不可写时保留在当前回复中，并在 Phase 1 直接使用。
+6. 若用户明确要求“搜索矩阵设计/预览”，在 Phase 0A 输出 `matrix_preview`，只包含 query 模板、信源分组和示例条目；不得写文件、不得运行工具、不得创建任务。
+7. 若用户允许落盘且当前环境可写，将确认后的摘要保存为 `{agent}/scripts/{task_name}_brief.md`；用户要求只预览或不改文件时，不写任何文件。
 ```
+
+信源分类规则：
+
+| 输入形态 | 归一化字段 | 处理规则 |
+|---|---|---|
+| `http://` / `https://` URL | `direct_urls` | 保留 URL、名称、类型、更新频率；后续用 `firecrawl` / `curl` / 数据库页面监控 |
+| `微信公众号搜索：X`、`公众号名称`、无 URL 的公众号 | `wechat_sources` | 只保留账号名和栏目角色；生成“账号名 + 关键词 + 时间限定词”query；不得写入 `direct_urls` |
+| 微博号、交易平台内账号、数据库入口但无具体 URL | `platform_sources` | 保留平台名、账号/入口名、检索方式；后续用平台搜索或用户提供的 URL 补全 |
+| “网页抓取关键词”、疾病/技术/产品关键词 | `cross_queries` | 按主题分组，不作为实体；用于全局 query 和实体 query 模板 |
+| 公司/产品/药物/靶点名单 | `entities` | 保留原名、英文别名、类别、priority、来源文件 |
 
 资料吸收摘要模板：
 ```markdown
@@ -190,9 +201,13 @@ LARK_DEDUP_TABLE_ID=table_id_here
 - 主题：{topic}
 - 重点实体：{entities_count} 个，按 priority 分组
 - 栏目：{columns}
-- 信源：{source_count} 个 URL/数据库，{wechat_count} 个公众号，{keyword_count} 个关键词
-- 已明确：{known_fields}
+- 直接 URL：{direct_urls_count} 个
+- 公众号：{wechat_sources_count} 个
+- 平台内信源：{platform_sources_count} 个
+- 全局关键词：{cross_queries_count} 组
+- 已明确：频率={known_frequency}；交付={known_delivery}；输出={known_output_format}；去重={dedup_backend}
 - 待确认：{missing_fields}
+- 冲突：{conflicts}
 ```
 
 🔴 **CHECKPOINT · 🛑 STOP**：资料吸收完成后，展示摘要和待确认项；用户确认或补齐缺口后再进入 Phase 1。
