@@ -140,13 +140,19 @@ def main():
     elif dedup_backend == "local":
         print(f"  ✅ local: 无需额外依赖")
 
-    all_tools_ok = bx_ok and tav_ok
-    all_keys_ok = bool(os.environ.get("BRAVE_API_KEY") or os.environ.get("TAVILY_API_KEY"))
+    brave_ready = bx_ok  # bx may store credentials in its own config.
+    tavily_ready = tav_ok and bool(os.environ.get("TAVILY_API_KEY"))
+    firecrawl_ready = fc_ok and bool(
+        os.environ.get("FIRECRAWL_API_KEY") or os.environ.get("FIRECRAWL_API_URL")
+    )
+    collection_ready = brave_ready or tavily_ready or firecrawl_ready
 
-    print(f"\n{'✅ 核心工具就绪' if all_tools_ok else '⚠️ 有缺失，请按 SKILL.md 安装指引补齐'}")
-    print(f"{'✅ 至少一个搜索 API key 已配置' if all_keys_ok else '⚠️ 请配置 BRAVE_API_KEY 或 TAVILY_API_KEY'}")
+    print(f"\n{'✅ 至少一个采集工具就绪' if collection_ready else '⚠️ 无可用采集路径，请按 SKILL.md 安装指引补齐'}")
+    print(f"  Brave Search: {'✅ 可用' if brave_ready else '❌ 不可用'}")
+    print(f"  Tavily: {'✅ 可用' if tavily_ready else '❌ 需要 tavily-python + TAVILY_API_KEY'}")
+    print(f"  firecrawl: {'✅ 可用' if firecrawl_ready else '❌ search_runner.py 需要 firecrawl CLI + FIRECRAWL_API_KEY 或 FIRECRAWL_API_URL'}")
 
-    return 0 if (all_tools_ok and all_keys_ok) else 1
+    return 0 if collection_ready else 1
 
 
 if __name__ == "__main__":

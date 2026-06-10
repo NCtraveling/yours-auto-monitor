@@ -11,7 +11,7 @@ description: |
 # Cron Monitor Orchestrator
 
 > **v2.0** — 通用信息监控编排器
-> 跨 Agent 兼容：Claude Code、Kimi Code、Codex、Hermes 等
+> 跨 Agent 兼容：Claude Code、Codex、Kimi Code、Openclaw、Hermes 等
 > 核心机制：Karpathy autoresearch（单一可编辑资产 + 双重评估 + 棘轮机制）
 > + 本仓库 `search_runner.py` / `dedup_check.py` / `test_push.py` 的搜索矩阵、去重和推送验证策略
 
@@ -70,14 +70,16 @@ BRAVE_API_KEY:     ❌ 未找到 → 请运行: bx config set-key YOUR_KEY
 ```
 1. 检查 Agent 是否原生支持 send_message 或类似 IM 推送工具
    - Hermes: send_message 工具可用
+   - Openclaw: send 命令
    - Claude Code: 需 cc-connect 插件
    - Kimi Code / Codex: 需 cc-connect 插件
-   
+
 2. 若原生不支持 IM 推送：
    a. 检查是否已安装 cc-connect: https://github.com/chenhg5/cc-connect
    b. 若未安装，引导用户安装 cc-connect
-   c. 安装后重新检测
-   
+   c. 引导用户配置 cc-connect
+   d. 配置后重新检测
+
 3. 若 cc-connect 也不可用：
    a. 引导用户配置 Webhook 作为备选推送渠道
    b. 或选择仅本地输出（local file / email）
@@ -124,12 +126,12 @@ python3 scripts/channel_probe.py
    a. 检查是否已安装
    b. 若未安装，引导安装并配置
    c. 测试读写是否正常
-   
+
 3. 若用户选择 lark-cli：
    a. 检查 lark-cli 是否已安装并登录
    b. 引导用户创建或指定一个飞书文档作为去重记录存储
    c. 记录文档 URL 或 token 到配置
-   
+
 4. 若用户选择 local（默认）：
    a. 确认本地存储路径（默认: {agent}/cron/output/{task_name}/processed_urls.txt）
    b. 确保目录可写
@@ -163,7 +165,7 @@ LARK_DEDUP_TABLE_ID=table_id_here
 
 输入：用户引用的 `.md` / `.txt` / `.csv` / `.json` 文件，或包含这些文件的目录。
 
-输出：一份归一化的监控需求摘要，至少包含 `task_name`、`topic`、`entities`、`source_catalog`、`columns`、`keywords`、`known_frequency`、`known_delivery`、`missing_fields`。
+输出：一份归一化的监控需求摘要，必须使用固定字段：`task_name`、`topic`、`entities`、`columns`、`direct_urls`、`wechat_sources`、`platform_sources`、`cross_queries`、`known_frequency`、`known_delivery`、`known_output_format`、`dedup_backend`、`missing_fields`、`conflicts`。
 
 ```
 1. 列出用户给出的所有文件；目录输入按文件名排序读取，忽略隐藏文件和备份文件。
@@ -174,14 +176,25 @@ LARK_DEDUP_TABLE_ID=table_id_here
    d. 运行约束：频率、交付渠道、输出格式、排除规则、语言。
 3. 将文件名作为语义线索：
    - `栏目说明.md` → `columns` 和输出栏目模板
-   - `信源清单.md` → `source_catalog` 和 `direct_urls`
+   - `信源清单.md` → `direct_urls` / `wechat_sources` / `platform_sources`，按下方分类表拆分
    - `重点关注*名单.md` / `药企名单*.md` → `entities` 和 priority
    - 单文件中出现的“网页抓取关键词” → `cross_queries`
    - 单文件中出现的“公众号名称” → `wechat_sources`，不得伪造 URL
 4. 对照 Phase 0 九项清单，只追问 `missing_fields`；资料中已经明确的信息不得重复询问。
 5. 若资料冲突，列出冲突字段、冲突来源文件和候选值，让用户选择；不得自行吞掉冲突。
-6. 若可写入文件，将摘要保存为 `{agent}/scripts/{task_name}_brief.md`；不可写时保留在当前回复中，并在 Phase 1 直接使用。
+6. 若用户明确要求“搜索矩阵设计/预览”，在 Phase 0A 输出 `matrix_preview`，只包含 query 模板、信源分组和示例条目；不得写文件、不得运行工具、不得创建任务。
+7. 若用户允许落盘且当前环境可写，将确认后的摘要保存为 `{agent}/scripts/{task_name}_brief.md`；用户要求只预览或不改文件时，不写任何文件。
 ```
+
+信源分类规则：
+
+| 输入形态 | 归一化字段 | 处理规则 |
+|---|---|---|
+| `http://` / `https://` URL | `direct_urls` | 保留 URL、名称、类型、更新频率；后续用 `firecrawl` / `curl` / 数据库页面监控 |
+| `微信公众号搜索：X`、`公众号名称`、无 URL 的公众号 | `wechat_sources` | 只保留账号名和栏目角色；生成“账号名 + 关键词 + 时间限定词”query；不得写入 `direct_urls` |
+| 微博号、交易平台内账号、数据库入口但无具体 URL | `platform_sources` | 保留平台名、账号/入口名、检索方式；后续用平台搜索或用户提供的 URL 补全 |
+| “网页抓取关键词”、疾病/技术/产品关键词 | `cross_queries` | 按主题分组，不作为实体；用于全局 query 和实体 query 模板 |
+| 公司/产品/药物/靶点名单 | `entities` | 保留原名、英文别名、类别、priority、来源文件 |
 
 资料吸收摘要模板：
 ```markdown
@@ -190,9 +203,13 @@ LARK_DEDUP_TABLE_ID=table_id_here
 - 主题：{topic}
 - 重点实体：{entities_count} 个，按 priority 分组
 - 栏目：{columns}
-- 信源：{source_count} 个 URL/数据库，{wechat_count} 个公众号，{keyword_count} 个关键词
-- 已明确：{known_fields}
+- 直接 URL：{direct_urls_count} 个
+- 公众号：{wechat_sources_count} 个
+- 平台内信源：{platform_sources_count} 个
+- 全局关键词：{cross_queries_count} 组
+- 已明确：频率={known_frequency}；交付={known_delivery}；输出={known_output_format}；去重={dedup_backend}
 - 待确认：{missing_fields}
+- 冲突：{conflicts}
 ```
 
 🔴 **CHECKPOINT · 🛑 STOP**：资料吸收完成后，展示摘要和待确认项；用户确认或补齐缺口后再进入 Phase 1。
@@ -259,7 +276,11 @@ LARK_DEDUP_TABLE_ID=table_id_here
    a. 向用户说明缺失什么、为什么需要、如何安装
    b. 提供一键安装命令（见「前提条件」表格）
    c. 引导用户获取 API key 并写入 {agent}/.env
-3. 安装完成后重新探测，确认通过
+3. 按任务类型判断是否通过：
+   - 搜索型监控：`bx` 可用，或 `tavily-python` + `TAVILY_API_KEY` 可用
+   - 固定 URL / 单页深抓：`search_runner.py` 路径要求 `firecrawl` CLI + `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` 可用
+   - 以上均不可用 → 不通过，继续补齐工具
+4. 安装或配置完成后重新探测，确认至少一个采集路径通过
 ```
 
 🔴 **CHECKPOINT · 🛑 STOP**：工具链齐全后，告知用户当前可用工具清单，确认无误再进入 Phase 2.5。
@@ -380,7 +401,7 @@ crontab -e
 |------|---------|---------|
 | 快速获取多个网页摘要 | `bx web/news` (Brave) | Tavily API |
 | 深度爬取单页全文 | `firecrawl` | `tavily.extract` |
-| 聚合搜索（多源合并） | `web_search_wrapper.py` | 手动拼接 |
+| 聚合搜索（多源合并） | `search_runner.py` | 手动拼接 |
 | 监控固定 URL 更新 | `firecrawl` + diff | `curl + grep` |
 
 ### 搜索矩阵执行顺序
