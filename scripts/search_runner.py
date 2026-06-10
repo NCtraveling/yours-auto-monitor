@@ -59,6 +59,16 @@ def normalize_url(url):
     return f"{p.scheme}://{p.netloc}{p.path}".lower().rstrip('/')
 
 
+def parse_direct_url(item):
+    if isinstance(item, str):
+        return item, item
+    if isinstance(item, dict):
+        url = item.get("url") or item.get("href") or ""
+        title = item.get("name") or item.get("title") or url
+        return url, title
+    return "", ""
+
+
 def load_processed(task_name):
     """加载已处理的 URL 集合，支持多种路径"""
     data_dir = get_data_dir()
@@ -94,6 +104,27 @@ def main():
     for ent in entities:
         name = ent.get("name", "unknown")
         print(f"\n--- 搜索: {name} ---")
+        for item in ent.get("direct_urls", []):
+            url, title = parse_direct_url(item)
+            if not url:
+                continue
+            print(f"  [direct] {title}: {url}")
+            if args.dry_run:
+                continue
+            nu = normalize_url(url)
+            if nu in processed:
+                continue
+            fetched = run_firecrawl(url)
+            all_results.append({
+                "entity": name,
+                "query": url,
+                "lang": "direct",
+                "title": title,
+                "url": url,
+                "source": "direct_url",
+                "fetch_ok": fetched["ok"],
+                "error": fetched.get("error", ""),
+            })
         for lang, queries in ent.get("queries", {}).items():
             for q in queries[:2]:
                 print(f"  [{lang}] {q}")
@@ -101,8 +132,10 @@ def main():
                     continue
                 # 优先 Brave
                 res = run_bx(q, count=5, news=(lang == "zh"))
+                source = "brave"
                 if not res["ok"] or not res.get("results"):
                     res = run_tavily(q, count=5)
+                    source = "tavily"
                 if res["ok"] and res.get("results"):
                     for item in res["results"]:
                         url = item.get("url", "")
@@ -115,9 +148,31 @@ def main():
                             "lang": lang,
                             "title": item.get("title", ""),
                             "url": url,
-                            "source": "brave" if "bx" in str(res) else "tavily"
+                            "source": source
                         })
                 time.sleep(1)
+
+    for item in matrix.get("direct_urls", []):
+        url, title = parse_direct_url(item)
+        if not url:
+            continue
+        print(f"\n  [direct] {title}: {url}")
+        if args.dry_run:
+            continue
+        nu = normalize_url(url)
+        if nu in processed:
+            continue
+        fetched = run_firecrawl(url)
+        all_results.append({
+            "entity": "_direct",
+            "query": url,
+            "lang": "direct",
+            "title": title,
+            "url": url,
+            "source": "direct_url",
+            "fetch_ok": fetched["ok"],
+            "error": fetched.get("error", ""),
+        })
 
     # cross queries
     for lang, q in matrix.get("cross_queries", {}).items():
@@ -125,6 +180,10 @@ def main():
         if args.dry_run:
             continue
         res = run_bx(q, count=5)
+        source = "brave"
+        if not res["ok"] or not res.get("results"):
+            res = run_tavily(q, count=5)
+            source = "tavily"
         if res["ok"] and res.get("results"):
             for item in res["results"]:
                 url = item.get("url", "")
@@ -137,7 +196,7 @@ def main():
                     "lang": lang,
                     "title": item.get("title", ""),
                     "url": url,
-                    "source": "brave"
+                    "source": source
                 })
 
     # 确保输出目录存在
