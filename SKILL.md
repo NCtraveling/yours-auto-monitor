@@ -276,7 +276,7 @@ LARK_DEDUP_TABLE_ID=table_id_here
    c. 引导用户获取 API key 并写入 {agent}/.env
 3. 按任务类型判断是否通过：
    - 搜索型监控：`bx` 可用，或 `tavily-python` + `TAVILY_API_KEY` 可用
-   - 固定 URL / 单页深抓：`firecrawl` CLI/Python + `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` 可用
+   - 固定 URL / 单页深抓：`search_runner.py` 路径要求 `firecrawl` CLI + `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` 可用
    - 以上均不可用 → 不通过，继续补齐工具
 4. 安装或配置完成后重新探测，确认至少一个采集路径通过
 ```
