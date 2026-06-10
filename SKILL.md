@@ -274,7 +274,11 @@ LARK_DEDUP_TABLE_ID=table_id_here
    a. 向用户说明缺失什么、为什么需要、如何安装
    b. 提供一键安装命令（见「前提条件」表格）
    c. 引导用户获取 API key 并写入 {agent}/.env
-3. 安装完成后重新探测，确认通过
+3. 按任务类型判断是否通过：
+   - 搜索型监控：`bx` 可用，或 `tavily-python` + `TAVILY_API_KEY` 可用
+   - 固定 URL / 单页深抓：`firecrawl` CLI/Python + `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` 可用
+   - 以上均不可用 → 不通过，继续补齐工具
+4. 安装或配置完成后重新探测，确认至少一个采集路径通过
 ```
 
 🔴 **CHECKPOINT · 🛑 STOP**：工具链齐全后，告知用户当前可用工具清单，确认无误再进入 Phase 2.5。
@@ -395,7 +399,7 @@ crontab -e
 |------|---------|---------|
 | 快速获取多个网页摘要 | `bx web/news` (Brave) | Tavily API |
 | 深度爬取单页全文 | `firecrawl` | `tavily.extract` |
-| 聚合搜索（多源合并） | `web_search_wrapper.py` | 手动拼接 |
+| 聚合搜索（多源合并） | `search_runner.py` | 手动拼接 |
 | 监控固定 URL 更新 | `firecrawl` + diff | `curl + grep` |
 
 ### 搜索矩阵执行顺序
