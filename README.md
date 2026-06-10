@@ -1,0 +1,284 @@
+# Yours Auto Monitor
+
+> 通用信息监控编排器 — 让任何 AI Agent 替你盯紧互联网。
+
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+**Yours Auto Monitor** 是一套跨 Agent 兼容的监控任务编排方案。无论你用的是 Claude Code、Kimi Code、Codex 还是 Hermes，都可以用它创建周期性信息监控任务：抓取网页、聚合多源信源、去重过滤、输出结构化摘要，并推送到你指定的渠道。
+
+---
+
+## 特性
+
+- **跨 Agent 兼容** — 不绑定任何特定 AI Agent，Claude Code / Kimi Code / Codex / Hermes 均可使用
+- **搜索矩阵** — 为每个监控实体配置多语言、多引擎搜索 query
+- **多后端去重** — 支持 hindsight、mem0、agentmemory、飞书文档、本地文件五种去重方式
+- **多渠道推送** — 飞书、企业微信、Telegram、QQ Bot、Webhook、Email、本地文件
+- **IM 能力自动探测** — 检测 Agent 是否具备原生推送能力，无则引导安装 [cc-connect](https://github.com/chenhg5/cc-connect)
+- **Dry Run 验证** — 任务创建前强制预跑，确保搜索质量和推送可用性
+- **人在回路** — 每个关键阶段设置 checkpoint，必须用户确认后才继续
+
+---
+
+## 快速开始
+
+### 1. 安装
+
+将本仓库克隆或复制到你的 Agent skill 目录：
+
+```bash
+# 以 Hermes 为例（其他 Agent 请放入对应 skill 目录）
+git clone https://github.com/yourname/yours-auto-monitor.git ~/.hermes/skills/yours-auto-monitor
+
+# 或直接复制到项目 skill 目录
+cp -r yours-auto-monitor ./skills/
+```
+
+### 2. 安装依赖工具
+
+至少安装一种搜索工具：
+
+```bash
+# Brave Search CLI（推荐）
+npm install -g brave-search
+bx config set-key YOUR_BRAVE_API_KEY
+
+# 或 Tavily
+pip install tavily-python
+
+# 或 firecrawl
+npm install -g @mendable/firecrawl-js
+# 或
+pip install firecrawl-py
+```
+
+### 3. 配置 API Key
+
+在项目根目录或 Agent 配置目录创建 `.env`：
+
+```bash
+# 搜索工具（至少配一种）
+BRAVE_API_KEY=your_brave_key
+TAVILY_API_KEY=your_tavily_key
+FIRECRAWL_API_KEY=your_firecrawl_key
+
+# 推送渠道（按需配置）
+WEBHOOK_URL=https://your-webhook.com/push
+TELEGRAM_BOT_TOKEN=your_token
+TELEGRAM_CHAT_ID=your_chat_id
+
+# 去重后端（默认 local）
+DEDUP_BACKEND=local
+```
+
+### 4. 运行探测脚本
+
+```bash
+cd yours-auto-monitor
+python3 scripts/env_probe.py
+python3 scripts/channel_probe.py
+```
+
+### 5. 创建监控任务
+
+告诉你的 Agent：
+
+> "帮我监控全球肿瘤新药研发动态，重点关注罗氏、默沙东、BMS 三家药企，每周一和周四推送汇总到飞书。"
+
+Agent 会按以下流程执行：
+
+1. **Phase 0** — 澄清需求（主题、实体、维度、频率、渠道）
+2. **Phase 1** — 映射信源，生成搜索矩阵 JSON
+3. **Phase 2** — 检查工具链，补齐缺失依赖
+4. **Phase 2.5** — 配置推送渠道，测试可用性
+5. **Phase 3** — Dry Run 预跑，验证搜索质量和推送
+6. **Phase 4** — 创建周期性监控任务
+
+---
+
+## 目录结构
+
+```
+yours-auto-monitor/
+├── SKILL.md                      # Skill 定义文件（Agent 读取）
+├── README.md                     # 本文档
+├── scripts/
+│   ├── env_probe.py              # 工具链 + API key 探测
+│   ├── channel_probe.py          # IM 渠道能力探测
+│   ├── search_runner.py          # 执行搜索矩阵
+│   ├── dedup_check.py            # URL 去重（多后端）
+│   └── test_push.py              # 推送渠道测试
+├── templates/
+│   └── result-card.html          # 任务创建成功可视化卡片
+└── test_data/                    # 示例数据
+```
+
+---
+
+## 配置详解
+
+### 搜索工具
+
+| 工具 | 安装 | API Key | 适用场景 |
+|------|------|---------|---------|
+| Brave Search (`bx`) | `npm install -g brave-search` | `BRAVE_API_KEY` | 快速网页/新闻搜索 |
+| Tavily | `pip install tavily-python` | `TAVILY_API_KEY` | AI 搜索 + 内容提取 |
+| firecrawl | `npm install -g @mendable/firecrawl-js` | `FIRECRAWL_API_KEY` | 深度爬取单页全文 |
+
+### 推送渠道
+
+| 渠道 | 环境变量 | 备注 |
+|------|---------|------|
+| Webhook | `WEBHOOK_URL` | 通用 HTTP POST |
+| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | |
+| 飞书 | `LARK_APP_ID`, `LARK_APP_SECRET` 或 `FEISHU_WEBHOOK` | |
+| 企业微信 | `WECOM_BOT_ID`, `WECOM_SECRET` 或 `WECOM_WEBHOOK` | |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_TO` | |
+| 本地文件 | 无需配置 | 写入 `./data/cron/output/` |
+
+### 去重后端
+
+| 后端 | 环境变量 | 安装 | 特点 |
+|------|---------|------|------|
+| `local` | `DEDUP_LOCAL_PATH` | 无需安装 | 默认，本地文件 |
+| `hindsight` | — | Agent 内置 | 同会话短期记忆 |
+| `mem0` | `MEM0_API_KEY` | `pip install mem0ai` | 跨会话长期记忆 |
+| `agentmemory` | `AGENTMEMORY_DB_PATH` | `pip install agentmemory` | SQLite 本地存储 |
+| `lark` | `LARK_DEDUP_DOC_TOKEN` | `npm install -g @larksuite/cli` | 飞书文档，团队协作 |
+
+在 `.env` 中设置：
+
+```bash
+DEDUP_BACKEND=agentmemory
+AGENTMEMORY_DB_PATH=./data/agentmemory.db
+```
+
+---
+
+## 搜索矩阵格式
+
+```json
+{
+  "task_name": "pharma-pipeline-tracker",
+  "entities": [
+    {
+      "name": "罗氏制药",
+      "name_en": "Roche",
+      "queries": {
+        "zh": ["罗氏制药 新药临床", "Roche 中国 获批"],
+        "en": ["Roche oncology pipeline update", "Roche FDA approval"]
+      },
+      "direct_urls": ["https://www.roche.com/media/releases.htm"]
+    }
+  ],
+  "cross_queries": {
+    "zh": "肿瘤新药 本周 动态",
+    "en": "oncology drug development this week"
+  }
+}
+```
+
+---
+
+## 脚本使用
+
+### env_probe.py — 探测工具链
+
+```bash
+python3 scripts/env_probe.py
+python3 scripts/env_probe.py --env-file /path/to/.env
+```
+
+### channel_probe.py — 探测推送渠道
+
+```bash
+python3 scripts/channel_probe.py
+python3 scripts/channel_probe.py --env-file /path/to/.env
+```
+
+### search_runner.py — 执行搜索
+
+```bash
+python3 scripts/search_runner.py matrix.json
+python3 scripts/search_runner.py matrix.json --dry-run --limit 3 --output ./results.json
+```
+
+### dedup_check.py — 去重检查
+
+```bash
+python3 scripts/dedup_check.py --job-id pharma --urls "url1,url2,url3" --backend local
+python3 scripts/dedup_check.py --job-id pharma --urls "url1,url2" --backend agentmemory --save
+```
+
+### test_push.py — 测试推送
+
+```bash
+python3 scripts/test_push.py --channel webhook --message "测试消息"
+python3 scripts/test_push.py --channel email
+python3 scripts/test_push.py --channel local
+```
+
+---
+
+## 典型场景
+
+### 场景 A：药企管线监控
+
+- **实体**：罗氏、默沙东、BMS、阿斯利康等 10+ 药企
+- **维度**：临床进展、交易动态、监管审批、财报
+- **频率**：每周一、四 9:00
+- **交付**：飞书 / 企业微信
+- **信源**：Brave + Tavily + 公司官网
+
+### 场景 B：技术领域舆情监控
+
+- **实体**："LLM reasoning", "agent framework", "MCP protocol"
+- **维度**：论文发表、开源项目更新、融资新闻
+- **频率**：每日
+- **交付**：Telegram
+- **信源**：arXiv + GitHub Trending + Hacker News + Brave
+
+### 场景 C：竞品价格/产品监控
+
+- **实体**：竞品官网定价页、功能列表页
+- **维度**：页面内容变化
+- **频率**：每小时
+- **交付**：本地文件 + Email
+- **信源**：firecrawl + diff
+
+---
+
+## 跨 Agent 兼容性
+
+| Agent | 原生 IM | 推荐方案 |
+|-------|---------|---------|
+| Hermes | ✅ send_message | 直接使用 |
+| Claude Code | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
+| Kimi Code | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
+| Codex | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
+| 其他 | — | Webhook 或本地文件 |
+
+安装 cc-connect：
+
+```bash
+npm install -g cc-connect
+# 或
+pip install cc-connect
+```
+
+---
+
+## 贡献
+
+欢迎 Issue 和 PR。请确保：
+
+1. 不引入 Agent 特定的硬编码路径
+2. 所有新脚本支持 `--env-file` 参数
+3. 更新 SKILL.md 和 README.md 文档
+
+---
+
+## License
+
+MIT License — 详见 [LICENSE](LICENSE) 文件。

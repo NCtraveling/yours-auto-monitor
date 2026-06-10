@@ -1,0 +1,7 @@
+test_data/
+test-*.json*
+SKILL.md.bak*
+results/
+data/
+.code-review-graph/
+.DS_Store

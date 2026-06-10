@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+:root{--bg:#0f0f0f;--card:#1a1a1a;--accent:#00e676;--text:#e0e0e0;--muted:#888;--border:#333;}
+body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;width:420px;padding:28px;box-shadow:0 8px 32px rgba(0,0,0,.5);}
+.badge{display:inline-block;background:rgba(0,230,118,.12);color:var(--accent);font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px;letter-spacing:.5px;text-transform:uppercase;}
+.title{color:var(--text);font-size:22px;font-weight:700;margin:14px 0 6px;line-height:1.2;}
+.subtitle{color:var(--muted);font-size:13px;margin-bottom:20px;}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);}
+.row:last-child{border-bottom:none;}
+.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;}
+.value{color:var(--text);font-size:14px;font-weight:500;text-align:right;}
+.highlight{color:var(--accent);font-weight:700;}
+.footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--border);}
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">Cron Monitor</span>
+  <div class="title" id="task-name">Pharma Pipeline Tracker</div>
+  <div class="subtitle" id="task-desc">监控中国重点药企管线动态</div>
+  <div class="row"><span class="label">监控实体</span><span class="value highlight" id="entity-count">12 家</span></div>
+  <div class="row"><span class="label">搜索矩阵</span><span class="value" id="query-count">48 queries</span></div>
+  <div class="row"><span class="label">执行频率</span><span class="value" id="schedule">每周一、四 9:00</span></div>
+  <div class="row"><span class="label">交付渠道</span><span class="value" id="channel">企业微信</span></div>
+  <div class="row"><span class="label">下次运行</span><span class="value" id="next-run">2026-06-04 09:00</span></div>
+  <div class="footer">Cron Monitor Orchestrator · 通用信息监控编排器</div>
+</div>
+</body>
+</html>
