@@ -11,7 +11,7 @@ description: |
 # Cron Monitor Orchestrator
 
 > **v2.0** — 通用信息监控编排器
-> 跨 Agent 兼容：Claude Code、Kimi Code、Codex、Hermes 等
+> 跨 Agent 兼容：Claude Code、Codex、Kimi Code、Openclaw、Hermes 等
 > 核心机制：Karpathy autoresearch（单一可编辑资产 + 双重评估 + 棘轮机制）
 > + 本仓库 `search_runner.py` / `dedup_check.py` / `test_push.py` 的搜索矩阵、去重和推送验证策略
 
@@ -70,14 +70,16 @@ BRAVE_API_KEY:     ❌ 未找到 → 请运行: bx config set-key YOUR_KEY
 ```
 1. 检查 Agent 是否原生支持 send_message 或类似 IM 推送工具
    - Hermes: send_message 工具可用
+   - Openclaw: send 命令
    - Claude Code: 需 cc-connect 插件
    - Kimi Code / Codex: 需 cc-connect 插件
-   
+
 2. 若原生不支持 IM 推送：
    a. 检查是否已安装 cc-connect: https://github.com/chenhg5/cc-connect
    b. 若未安装，引导用户安装 cc-connect
-   c. 安装后重新检测
-   
+   c. 引导用户配置 cc-connect
+   d. 配置后重新检测
+
 3. 若 cc-connect 也不可用：
    a. 引导用户配置 Webhook 作为备选推送渠道
    b. 或选择仅本地输出（local file / email）
@@ -124,12 +126,12 @@ python3 scripts/channel_probe.py
    a. 检查是否已安装
    b. 若未安装，引导安装并配置
    c. 测试读写是否正常
-   
+
 3. 若用户选择 lark-cli：
    a. 检查 lark-cli 是否已安装并登录
    b. 引导用户创建或指定一个飞书文档作为去重记录存储
    c. 记录文档 URL 或 token 到配置
-   
+
 4. 若用户选择 local（默认）：
    a. 确认本地存储路径（默认: {agent}/cron/output/{task_name}/processed_urls.txt）
    b. 确保目录可写

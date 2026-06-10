@@ -5,13 +5,13 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Yours Auto Monitor** 是一套跨 Agent 兼容的监控任务编排方案。无论你用的是 Claude Code、Kimi Code、Codex 还是 Hermes，都可以用它创建周期性信息监控任务：抓取网页、聚合多源信源、去重过滤、输出结构化摘要，并推送到你指定的渠道。
+**Yours Auto Monitor** 是一套跨 Agent 兼容的监控任务编排方案。无论你用的是 Claude Code、Codex、Kimi Code、Openclaw 还是 Hermes，都可以用它创建周期性信息监控任务：抓取网页、聚合多源信源、去重过滤、输出结构化摘要，并推送到你指定的渠道。
 
 ---
 
 ## 特性
 
-- **跨 Agent 兼容** — 不绑定任何特定 AI Agent，Claude Code / Kimi Code / Codex / Hermes 均可使用
+- **跨 Agent 兼容** — 不绑定任何特定 AI Agent，Claude Code / Codex / Kimi Code / Openclaw / Hermes 均可使用
 - **搜索矩阵** — 为每个监控实体配置多语言、多引擎搜索 query
 - **多后端去重** — 支持 hindsight、mem0、agentmemory、飞书文档、本地文件五种去重方式
 - **多渠道推送** — 飞书、企业微信、Telegram、QQ Bot、Webhook、Email、本地文件
@@ -85,6 +85,10 @@ python3 scripts/channel_probe.py
 告诉你的 Agent：
 
 > "帮我监控全球肿瘤新药研发动态，重点关注罗氏、默沙东、BMS 三家药企，每周一和周四推送汇总到飞书。"
+
+Openclaw 极简示例：
+
+> "使用 yours-auto-monitor：基于 ./docs 创建每周监控任务，输出 Markdown，先发到本地文件；如果可用，再用 send 推送摘要。"
 
 Agent 会按以下流程执行：
 
@@ -254,6 +258,7 @@ python3 scripts/test_push.py --channel local
 | Agent | 原生 IM | 推荐方案 |
 |-------|---------|---------|
 | Hermes | ✅ send_message | 直接使用 |
+| Openclaw | ✅ send | 直接使用 send；不可用时选 Webhook 或本地文件 |
 | Claude Code | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
 | Kimi Code | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
 | Codex | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
