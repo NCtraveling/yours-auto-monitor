@@ -4,7 +4,8 @@ description: |
   通用信息监控编排器。根据用户需求，生成并托管周期性监控任务。
   负责吸收用户提供的 Markdown/目录资料、抓取网页、聚合信源、去重过滤、输出结构化摘要。
   若用户需求模糊，则逐条轮询澄清监控主题、信源、频率、交付渠道。
-  支持检测缺失工具（firecrawl / Tavily / Brave Search）并引导用户配置 API key。
+  支持声明并选择 Agent 原生定时任务能力，或在 CLI 环境下经用户确认后注册平台原生定时任务。
+  英文互联网搜索在 firecrawl / Tavily API / Brave Search 中选择一种；中文互联网内容优先引导安装 Agent Reach，用户拒绝时 fallback 到 Agent 原生 web_search。
   触发词：监控任务、cron 监控、资料监控、Markdown 资料、信息跟踪、竞品追踪、舆情监控、periodic monitor、auto monitor、信息订阅。
 ---
 
@@ -12,31 +13,39 @@ description: |
 
 > **v2.0** — 通用信息监控编排器
 > 跨 Agent 兼容：Claude Code、Codex、Kimi Code、Openclaw、Hermes 等
-> 核心机制：Karpathy autoresearch（单一可编辑资产 + 双重评估 + 棘轮机制）
-> + 本仓库 `search_runner.py` / `dedup_check.py` / `test_push.py` 的搜索矩阵、去重和推送验证策略
 
 ---
 
 ## 设计哲学
 
 1. **需求澄清优先** — 用户意图模糊时，反复轮询直到监控目标、信源、频率、交付方式全部明确
-2. **工具链自适应** — 检测到缺失 firecrawl / Tavily / Brave Search 等工具时，自动引导安装并配置 API key
+2. **工具链自适应** — 英文互联网搜索选 firecrawl / Tavily API / Brave Search 中至少一种；中文平台内容优先请求用户批准安装 Agent Reach，拒绝时使用 Agent 原生 web_search
 3. **可复用基础设施** — 搜索矩阵、去重逻辑、输出格式、交付管道全部抽象为通用模板
-4. **Agent 中立** — 不依赖任何特定 Agent 的专有 API 或文件路径，所有路径使用 `{agent}` 占位符
-5. **人在回路** — 监控任务创建前必须经用户确认；每次运行结果可审阅后再决定是否保留
+4. **Agent 原生优先** — 当前 Agent 有 scheduled tasks/cron tasks 管理能力时，默认用它自己的能力创建任务，让任务出现在 Agent 定时任务列表
+5. **人在回路** — CLI 或无原生调度能力时，必须先展示平台方案并等用户同意；监控运行终点由用户确认推送收到且效果满意
 
 ---
 
 ## 前提条件
 
-运行本 skill 前，确保以下工具至少有一种可用。若缺失，Agent 须主动引导用户安装。
+运行本 skill 前，先区分英文互联网搜索、中文互联网内容搜索、调度运行时三类能力。不要把全部工具都装一遍。
 
 | 工具 | 用途 | 安装命令 | API Key 来源 |
 |------|------|---------|-------------|
-| **firecrawl** (Node CLI 或 Python) | 深度爬取网页内容 | `npm install -g @mendable/firecrawl-js` 或 `pip install firecrawl-py` | `{agent} 配置目录/.env` 中 `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` |
-| **Tavily API** (Python) | AI 搜索 + 内容提取 | `pip install tavily-python` | `{agent} 配置目录/.env` 中 `TAVILY_API_KEY` |
-| **Brave Search** (`bx` CLI) | 快速网页/新闻搜索 | `npm install -g brave-search` | `{agent} 配置目录/.env` 中 `BRAVE_API_KEY` |
-| **search_runner.py** | Brave + Tavily 聚合执行 | 已随本 skill 提供 | 复用上述 key |
+| **firecrawl** | 英文网页抓取/深度提取，三选一 | `npm install -g @mendable/firecrawl-js` 或 `pip install firecrawl-py` | `{agent} 配置目录/.env` 中 `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` |
+| **Tavily API** | 英文网页搜索/内容提取，三选一 | `pip install tavily-python` | `{agent} 配置目录/.env` 中 `TAVILY_API_KEY` |
+| **Brave Search** (`bx` CLI) | 英文网页/新闻搜索，三选一 | `npm install -g brave-search` | `{agent} 配置目录/.env` 中 `BRAVE_API_KEY` 或 `bx` 自身配置 |
+| **Agent Reach** | 中文互联网内容搜索：微信文章、微博、小红书、B站等 | 请求用户执行：`帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md` | 按 Agent Reach install/doctor 指引配置 |
+
+英文互联网搜索：选择 `firecrawl` / `Tavily API` / `Brave Search` 中至少一种作为 `search_provider_en`，不得因为另两个缺失而阻塞任务。
+
+中文互联网内容搜索：先请求用户批准安装 Agent Reach。使用这句极简请求将任务指派给subagent：
+
+```text
+帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md
+```
+
+若用户拒绝安装 Agent Reach，记录 `zh_search_mode=agent_native_web_search`，继续使用当前 Agent 原生 `web_search` 搜索中文/英文互联网内容；不得反复要求安装。
 
 ### 检查脚本
 
@@ -44,6 +53,7 @@ description: |
 # 从 skill 安装目录运行（不要硬编码路径）
 cd {SKILL_DIR}
 python3 scripts/env_probe.py
+python3 scripts/task_runtime_probe.py
 ```
 
 输出示例：
@@ -54,9 +64,12 @@ Tavily Python: ✅ tavily-python 0.7.23
 Brave Search:  ✅ bx 1.2.3
 
 === API Key 状态 ===
-FIRECRAWL_API_KEY: ✅ 已加载
+FIRECRAWL_API_KEY: ❌ 未找到
 TAVILY_API_KEY:    ✅ 已加载
-BRAVE_API_KEY:     ❌ 未找到 → 请运行: bx config set-key YOUR_KEY
+BRAVE_API_KEY:     ❌ 未找到
+
+✅ 英文互联网搜索至少一个 provider 就绪
+⚠️ Agent Reach 未安装：需要先请求用户批准安装；用户拒绝时 fallback 到 Agent 原生 web_search
 ```
 
 ---
@@ -165,7 +178,7 @@ LARK_DEDUP_TABLE_ID=table_id_here
 
 输入：用户引用的 `.md` / `.txt` / `.csv` / `.json` 文件，或包含这些文件的目录。
 
-输出：一份归一化的监控需求摘要，必须使用固定字段：`task_name`、`topic`、`entities`、`columns`、`direct_urls`、`wechat_sources`、`platform_sources`、`cross_queries`、`known_frequency`、`known_delivery`、`known_output_format`、`dedup_backend`、`missing_fields`、`conflicts`。
+输出：一份归一化的监控需求摘要，必须使用固定字段：`task_name`、`topic`、`entities`、`columns`、`direct_urls`、`wechat_sources`、`platform_sources`、`cross_queries`、`known_frequency`、`known_delivery`、`known_output_format`、`search_provider_en`、`zh_search_mode`、`scheduler_capability`、`dedup_backend`、`missing_fields`、`conflicts`。
 
 ```
 1. 列出用户给出的所有文件；目录输入按文件名排序读取，忽略隐藏文件和备份文件。
@@ -208,6 +221,8 @@ LARK_DEDUP_TABLE_ID=table_id_here
 - 平台内信源：{platform_sources_count} 个
 - 全局关键词：{cross_queries_count} 组
 - 已明确：频率={known_frequency}；交付={known_delivery}；输出={known_output_format}；去重={dedup_backend}
+- 搜索：英文={search_provider_en}；中文={zh_search_mode}
+- 调度：{scheduler_capability}
 - 待确认：{missing_fields}
 - 冲突：{conflicts}
 ```
@@ -239,11 +254,12 @@ LARK_DEDUP_TABLE_ID=table_id_here
 ```
 1. 列出所有候选信源
 2. 为每个实体（公司/关键词）设计搜索矩阵：
-   - 中文搜索 query（用于 Brave bx web/news）
-   - 英文搜索 query（用于 Tavily / firecrawl）
+   - 中文搜索 query（用于 Agent Reach；用户拒绝安装时用于 Agent 原生 web_search）
+   - 英文搜索 query（用于已选定的 `search_provider_en`，三选一）
    - 直接监控 URL（官网新闻页、投资者关系页）
    - 公众号或无 URL 信源：生成“公众号名 + 关键词 + 时间限定词”的搜索 query，不写入 direct_urls
 3. 将搜索矩阵保存到 {agent}/scripts/{task_name}_matrix.json
+4. 保存执行说明 `{agent}/scripts/{task_name}_runbook.md`，写明每轮运行要用哪个 Agent 原生搜索工具或哪个单一 provider；不得引用已删除的 `search_runner.py`
 ```
 
 搜索矩阵示例：
@@ -271,16 +287,25 @@ LARK_DEDUP_TABLE_ID=table_id_here
 ### Phase 2: 工具链检查与补齐
 
 ```
-1. 运行 env_probe.py 扫描现有工具
-2. 若缺失工具：
-   a. 向用户说明缺失什么、为什么需要、如何安装
-   b. 提供一键安装命令（见「前提条件」表格）
-   c. 引导用户获取 API key 并写入 {agent}/.env
-3. 按任务类型判断是否通过：
-   - 搜索型监控：`bx` 可用，或 `tavily-python` + `TAVILY_API_KEY` 可用
-   - 固定 URL / 单页深抓：`search_runner.py` 路径要求 `firecrawl` CLI + `FIRECRAWL_API_KEY` 或 `FIRECRAWL_API_URL` 可用
-   - 以上均不可用 → 不通过，继续补齐工具
-4. 安装或配置完成后重新探测，确认至少一个采集路径通过
+1. 运行 env_probe.py 扫描现有工具。
+2. 英文互联网搜索只需选择一个 provider：
+   - `firecrawl`：适合固定 URL、单页深抓、全文提取
+   - `Tavily API`：适合英文网页搜索和摘要
+   - `Brave Search`：适合英文网页/新闻快速搜索
+3. 若三个英文 provider 都不可用：
+   a. 向用户说明只需三选一，不要求全部安装。
+   b. 让用户选择要补齐哪一个，再提供安装和 API key 配置指引。
+   c. 安装或配置完成后重新运行 env_probe.py。
+4. 中文互联网内容搜索：
+   a. 若 Agent Reach 可用，设置 `zh_search_mode=agent_reach`。
+   b. 若不可用，必须请求用户批准安装，原文请求：
+      `帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md`
+   c. 若用户同意，安装后运行 `agent-reach doctor`。
+   d. 若用户拒绝，设置 `zh_search_mode=agent_native_web_search`，使用 Agent 原生 web_search 搜索中文/英文互联网内容。
+5. 按任务类型判断是否通过：
+   - 英文搜索/固定 URL：已选 `search_provider_en` 可用 → 通过
+   - 中文平台内容：`agent_reach` 可用，或用户已明确拒绝并接受 `agent_native_web_search` fallback → 通过
+   - 以上均不可用 → 不通过，继续补齐或缩小监控范围
 ```
 
 🔴 **CHECKPOINT · 🛑 STOP**：工具链齐全后，告知用户当前可用工具清单，确认无误再进入 Phase 2.5。
@@ -318,61 +343,100 @@ LARK_DEDUP_TABLE_ID=table_id_here
 在创建监控任务前，先手动执行一轮完整搜索，**并实际测试推送渠道**：
 
 ```
-1. 使用 search_runner.py 执行搜索矩阵的前 3 个 query
-2. 检查输出质量：
+1. 使用已确认的 `search_provider_en` 执行搜索矩阵的前 3 个英文 query。
+2. 使用 `zh_search_mode` 执行前 3 个中文 query：
+   - `agent_reach`：优先用微信文章、微博、小红书、B站等对应 channel。
+   - `agent_native_web_search`：使用当前 Agent 原生 web_search，不再要求安装 Agent Reach。
+3. 对 `direct_urls` 用当前 provider 的 URL 抽取能力、Agent 原生网页读取能力，或轻量 `curl`/reader 读取；不得调用 `search_runner.py`。
+4. 检查输出质量：
    - 结果是否相关？
    - 时间戳是否在预期范围内？
    - 是否有大量死链或重复？
-3. 对每个选定的推送渠道发送测试消息：
+5. 对每个选定的推送渠道发送测试消息：
    - IM 频道：用 Agent 原生推送工具或 cc-connect 发送测试消息
    - Webhook：用 test_push.py --channel webhook 发送测试 POST
    - 本地：检查文件是否正确写入
-4. 待用户回复是否收到测试消息：
+6. 待用户回复是否收到测试消息：
    - 收到 → 继续
    - 未收到 → 排查渠道配置，重发测试，或更换渠道
-5. 若质量不达标：
+7. 若质量不达标：
    - 调整 query 关键词
-   - 更换搜索工具（Brave → Tavily → firecrawl）
+   - 更换英文 provider（三选一中的另一个）
+   - 将中文搜索从 Agent 原生 web_search 升级为 Agent Reach（仍需用户批准）
    - 补充直接 URL 监控
-6. 将调整后矩阵写回 JSON
+8. 将调整后矩阵写回 JSON，并同步更新 `{task_name}_runbook.md`
 ```
 
 🔴 **CHECKPOINT · 🛑 STOP**：Dry run 结果和测试推送展示给用户，确认搜索质量满意**且**推送测试通过后再创建监控任务。
 
-### Phase 4: 监控任务创建
+### Phase 4: 定时任务运行时声明与创建
 
-🔴 **CHECKPOINT · 🛑 STOP**：生成的监控配置（任务名、schedule、交付渠道、工具集）必须展示给用户，确认 OK 后才创建。
+创建任务前，先声明当前 Agent 的调度能力。运行：
 
-根据 Agent 类型选择创建方式：
-
-**Hermes 用户**：
 ```bash
-hermes cronjob create \
-  --name "{task_name}" \
-  --schedule "{cron_expr}" \
-  --prompt "$(cat {agent}/scripts/{task_name}_prompt.md)" \
-  --script "{task_name}_env.py" \
-  --deliver "{deliver_string}" \
-  --toolsets "web,search,terminal"
+cd {SKILL_DIR}
+python3 scripts/task_runtime_probe.py
 ```
 
-**Claude Code / Kimi Code / Codex 用户**：
-```bash
-# 使用 cc-connect 创建周期性任务
-cc-connect cron create \
-  --name "{task_name}" \
-  --schedule "{cron_expr}" \
-  --command "python3 {agent}/scripts/search_runner.py {agent}/scripts/{task_name}_matrix.json" \
-  --notify "{deliver_string}"
+按结果进入 A 或 B。
+
+#### A. Agent 有原生 scheduled tasks / cron tasks 管理能力（默认）
+
+适用：Openclaw、Hermes、Claude Code Desktop、Codex App、Kimi Work。
+
+```
+1. 优先使用 Agent 自身创建和管理定时任务的能力。
+2. 任务必须出现在 Agent 自己的定时任务/自动化/cron 管理列表中，方便用户查看、暂停、删除。
+3. 任务体使用 `{task_name}_runbook.md` 和 `{task_name}_matrix.json`，由 Agent 在每轮运行时调用已确认的搜索 provider、去重后端和推送渠道。
+4. 创建后展示：
+   - Agent 原生任务名称 / ID
+   - schedule / cron 表达式
+   - 下次执行时间
+   - 管理入口或查看命令
 ```
 
-**通用方式（任何 Agent）**：
-```bash
-# 使用系统 crontab
-crontab -e
-# 添加：
-# {cron_expr} cd {SKILL_DIR} && python3 scripts/search_runner.py {agent}/scripts/{task_name}_matrix.json >> {agent}/cron/logs/{task_name}.log 2>&1
+示例映射：
+
+| Agent | 默认调度能力 |
+|---|---|
+| Openclaw | Openclaw scheduled tasks / cron tasks；任务应在 Openclaw 列表可见 |
+| Hermes | Hermes cronjob；任务应在 Hermes cron 管理列表可见 |
+| Claude Code Desktop | Routines / Scheduled Tasks |
+| Codex App | Scheduled Automations |
+| Kimi Work | Kimi Work scheduled tasks |
+
+#### B. Agent 无原生本地持久化调度能力
+
+适用：Claude Code CLI、Kimi Code CLI、Codex CLI，以及无法检测到原生调度列表的运行时。
+
+先检测用户系统，再展示平台原生方案。**必须等待用户同意方案后才开始创建任务。**
+
+| 平台 | 首选方案 | 关键能力 | 何时用 |
+|---|---|---|---|
+| macOS | `launchd` User Agent (`~/Library/LaunchAgents/*.plist`) | 登录自启、`StartCalendarInterval`、系统唤醒后补跑错过任务、日志路径 | 本地 Mac 长期运行 |
+| Windows | Task Scheduler (`Register-ScheduledTask`) | `WakeToRun`、`StartWhenAvailable`、`RestartCount`、任务计划程序可见 | Windows 桌面/工作站 |
+| Linux | `systemd --user` service + timer | `Persistent=true` 补跑、`journalctl` 日志、`enable --user` | Linux 桌面/服务器 |
+| 其他 | POSIX cron fallback | 基础定时 | 仅在前三者不可用时使用；需说明休眠补跑风险 |
+
+CLI 环境检查点模板：
+
+```markdown
+## 定时任务创建方案确认
+
+- 当前 Agent：{agent_name}（未检测到原生 scheduled tasks/cron tasks 管理能力）
+- 当前系统：{platform}
+- 推荐方案：{launchd | Windows Task Scheduler | systemd user timer | cron fallback}
+- 任务名称：{task_name}
+- 频率：{cron_expr_or_calendar}
+- 执行命令：{runtime_command}
+- 日志位置：{stdout_log} / {stderr_log}
+- 管理/删除方式：{management_command}
+- 风险：{missed_run_or_wake_notes}
+
+请确认是否按此方案创建。你回复同意后我再注册任务。
 ```
+
+生成 `runtime_command` 时，优先调用当前 Agent 的非交互 CLI 让它执行 `{task_name}_runbook.md`；若没有可靠非交互 CLI，则生成当前任务专用的轻量脚本，脚本只使用已选 `search_provider_en`、`zh_search_mode`、去重后端和推送渠道。不得复活或引用 `search_runner.py`。
 
 **`deliver` 字段规范**：
 - `"wecom:channel_name"` — 单一企业微信频道
@@ -391,28 +455,40 @@ crontab -e
 - **交付渠道清单**（刚创建时选定的所有渠道）
 - 测试运行命令
 
+### Phase 5: 运行终点与满意度确认
+
+skill 的运行终点不是“任务已注册”，而是以下三项全部成立：
+
+```
+1. 定时任务试跑成功：手动触发或立即运行一次，完成搜索、去重、摘要生成、推送。
+2. 用户确认 IM 平台已收到推送：飞书/企业微信/Telegram/个人微信/QQ Bot/Webhook 接收端均按用户选择验证。
+3. 用户确认 IM 端消息效果满意：标题、摘要粒度、链接、栏目、格式、噪声控制符合预期。
+```
+
+若任一项不成立，不得宣布完成。根据用户新输入意见调整 query、信源、摘要格式、推送模板、调度命令或渠道配置，然后重新试跑并再次请求确认。
+
 ---
 
 ## 搜索执行规范
 
 ### 工具选择优先级
 
-| 场景 | 首选工具 | 备选工具 |
+| 场景 | 首选规则 | 备选规则 |
 |------|---------|---------|
-| 快速获取多个网页摘要 | `bx web/news` (Brave) | Tavily API |
-| 深度爬取单页全文 | `firecrawl` | `tavily.extract` |
-| 聚合搜索（多源合并） | `search_runner.py` | 手动拼接 |
-| 监控固定 URL 更新 | `firecrawl` + diff | `curl + grep` |
+| 英文互联网搜索 | 在 `firecrawl` / `Tavily API` / `Brave Search` 中选择一种作为 `search_provider_en` | 用户同意后切换到另一个 provider |
+| 中文互联网内容搜索 | Agent Reach（微信文章、微博、小红书、B站等 channel） | 用户拒绝安装时，用 Agent 原生 `web_search` 查询中文/英文内容 |
+| 固定 URL 更新 | 已选 provider 的 URL 抽取能力或 Agent 原生网页读取 | `curl`/reader + diff |
+| 平台内账号/公众号 | Agent Reach 对应平台 channel | Agent 原生 `web_search` 的“账号名 + 关键词 + 时间限定词”query |
 
 ### 搜索矩阵执行顺序
 
 ```
 for each entity in matrix:
-  1. bx web "zh_query" --count 5
-  2. bx news "zh_query" --count 5
-  3. bx web "en_query" --count 5
-  4. 对高价值 URL 用 firecrawl 抓取全文
-  5. 汇总去重
+  1. 用 zh_search_mode 执行中文 query
+  2. 用 search_provider_en 执行英文 query
+  3. 对 direct_urls 抽取标题、正文、发布时间
+  4. 汇总结果并按去重后端过滤
+  5. 生成摘要并推送
 ```
 
 ### 去重机制
@@ -459,7 +535,8 @@ for each entity in matrix:
 
 | 场景 | 触发条件 | 处理动作 |
 |---|---|---|
-| 工具缺失 | env_probe.py 检测失败 | 展示安装命令，引导用户执行 |
+| 英文 provider 缺失 | firecrawl / Tavily API / Brave Search 均不可用 | 告诉用户三选一即可，让用户选定后再引导安装配置 |
+| Agent Reach 缺失 | 中文互联网内容搜索需要微信文章、微博、小红书等平台 | 先请求用户批准安装 Agent Reach；用户拒绝时 fallback 到 Agent 原生 web_search |
 | API key 缺失 | `.env` 中对应 key 为空 | 提示用户获取 key 并写入 `.env` |
 | 安装命令失败 | npm/pip 返回非零退出码 | 切换备选安装方式：npm → npx；pip → pip3 / python3 -m pip；仍失败则展示手动安装步骤 |
 | 搜索返回空 | 所有 query 均无结果 | 扩大关键词范围，或降低过滤严格度 |
@@ -470,7 +547,8 @@ for each entity in matrix:
 | 公众号无 URL | 信源为微信公众号、微博账号或平台内账号 | 归入 `wechat_sources` / `platform_sources`，用搜索 query 监控；不得伪造网页 URL |
 | 单文件混合多种角色 | 同一 Markdown 同时包含公司、公众号、关键词、栏目 | 按标题层级拆成实体、信源、关键词、栏目四类；无法分类的条目放入待确认 |
 | 去重记录损坏 | processed_urls.txt 无法读取 | 重建空文件，下一周期自然恢复 |
-| 任务创建失败 | CLI 报错 | 检查 schedule 格式、prompt 文件路径、脚本权限 |
+| 无原生调度能力 | task_runtime_probe.py 显示 `has_native_scheduler=false` | 检测 OS，展示 launchd / Task Scheduler / systemd user timer 方案，等用户同意后才创建 |
+| 任务创建失败 | Agent 原生调度或平台调度注册报错 | 检查 schedule 格式、运行命令、prompt 文件路径、脚本权限 |
 | 交付失败 | 推送返回错误 | 重试一次；仍失败则写本地文件并告警 |
 | 推送渠道未配置 | channel_probe.py 检测到 0 个可用渠道 | 强制进入 Phase 2.5，引导用户至少配置一个渠道或 webhook |
 | 测试推送失败 | 用户回复未收到测试消息 | 排查渠道配置、重发测试、或更换备选渠道 |
@@ -480,6 +558,7 @@ for each entity in matrix:
 | 推送频道空 | 任务未设置 deliver 字段 | 拒绝创建，要求至少指定一个推送渠道或选择 "local" + webhook |
 | Agent 无 IM 能力 | channel_probe.py 检测到无原生 IM 且未安装 cc-connect | 引导安装 cc-connect，或选择 webhook / local |
 | 去重后端未配置 | `.env` 中 DEDUP_BACKEND 未设置 | 默认使用 local，并提示用户可选择其他后端 |
+| 用户不满意 IM 消息效果 | 用户确认收到但觉得格式/摘要/噪声不满意 | 按反馈调整模板、query 或过滤规则，重新试跑并请求确认 |
 
 ---
 
@@ -489,7 +568,7 @@ for each entity in matrix:
 2. **不引入用户未要求的交付渠道** — 默认用用户指定的渠道，不私自添加
 3. **每轮只改一个维度** — 避免多个变更导致无法归因
 4. **保持文件大小合理** — 生成的 prompt/script 不超过原始需求的 150%
-5. **可回滚** — 所有任务通过标准 cron 或 Agent 原生机制管理，可删除
+5. **可回滚** — 所有任务通过 Agent 原生调度或平台原生机制管理，可查看、暂停、删除
 6. **评分独立性** — dry run 结果须展示给用户确认，不能在同一上下文里「改完直接评」
 7. **Runtime 中立性** — 本 skill 生成的脚本和 prompt 须能在任何兼容 Agent 运行
 8. **路径中立性** — 所有路径使用 `{agent}` 占位符，不在脚本中硬编码任何 Agent 特定路径
@@ -516,6 +595,10 @@ for each entity in matrix:
 | 12 | **假设 Agent 有 Hermes 工具** | 在无 Hermes CLI 的运行时调用 `hermes cronjob create` | 检测 Agent 类型，使用对应的原生机制或 cc-connect |
 | 13 | **无视用户资料重新追问** | 用户已给出栏目、信源、名单时仍逐条问九项，浪费上下文并可能覆盖原需求 | 先执行 Phase 0A，只询问 `missing_fields` |
 | 14 | **把平台内账号当网页 URL** | 公众号、微博号没有稳定公开 URL，写入 `direct_urls` 后搜索脚本会失败 | 归入 `wechat_sources` / `platform_sources` 并生成平台名 + 关键词 query |
+| 15 | **有 Agent 原生调度却写系统 cron** | 用户在 Openclaw/Hermes/Desktop/App 里看不到任务，无法统一管理 | 先用 Agent 原生 scheduled tasks/cron tasks，让任务在管理列表可见 |
+| 16 | **CLI 环境未确认方案就注册任务** | launchd/Task Scheduler/systemd 会写入用户系统，属于持久化变更 | 先展示平台方案和命令，等用户同意后再创建 |
+| 17 | **注册成功就宣布完成** | 任务可能没跑通，或用户没收到/不喜欢 IM 消息 | 以“试跑成功 + 用户确认收到 + 用户确认满意”为终点 |
+| 18 | **强制安装 Agent Reach** | 用户可能只需要英文搜索或不愿安装中文平台工具 | 中文搜索先请求批准；拒绝时使用 Agent 原生 web_search fallback |
 
 ---
 
@@ -524,7 +607,7 @@ for each entity in matrix:
 | 路径 | 用途 |
 |---|---|
 | `scripts/env_probe.py` | 工具链 + API key 可用性探测 |
-| `scripts/search_runner.py` | 执行搜索矩阵并输出结构化结果 |
+| `scripts/task_runtime_probe.py` | 探测 Agent 原生调度能力并给出平台方案 |
 | `scripts/dedup_check.py` | URL 去重检查（多后端支持） |
 | `scripts/channel_probe.py` | 检测可用推送渠道（IM + webhook + cc-connect）并引导配置 |
 | `scripts/test_push.py` | 测试推送渠道是否可用 |
@@ -539,14 +622,14 @@ for each entity in matrix:
 - 维度：临床进展、交易动态、监管审批、财报
 - 频率：每周一/四 9:00
 - 交付：企业微信 / 飞书
-- 信源：Brave + Tavily + 公司官网
+- 信源：Brave/Tavily/firecrawl 三选一 + 公司官网 + Agent Reach（若有中文平台）
 
 ### 场景 B：技术领域舆情监控
 - 实体：技术关键词（如 "LLM reasoning", "agent framework"）
 - 维度：论文发表、开源项目更新、融资新闻
 - 频率：每日
 - 交付：Telegram
-- 信源：arXiv + GitHub Trending + Hacker News + Brave
+- 信源：arXiv + GitHub Trending + Hacker News + Brave/Tavily/firecrawl 三选一
 
 ### 场景 C：竞品价格/产品监控
 - 实体：竞品官网特定页面

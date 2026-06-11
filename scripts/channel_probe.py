@@ -53,8 +53,12 @@ def check_cmd(cmd, version_flag="--version"):
 
 def detect_agent_type():
     """尝试检测当前 Agent 类型"""
-    if os.environ.get("HERMES_PROFILE"):
+    if os.environ.get("OPENCLAW") or os.environ.get("OPENCLAW_HOME") or check_cmd("openclaw"):
+        return "openclaw"
+    if os.environ.get("HERMES_PROFILE") or check_cmd("hermes"):
         return "hermes"
+    if os.environ.get("KIMI_WORK"):
+        return "kimi-work"
     if os.environ.get("CLAUDE_CODE") or check_cmd("claude"):
         return "claude-code"
     if os.environ.get("KIMI_CODE") or check_cmd("kimi"):
@@ -70,6 +74,10 @@ def detect_native_im_capability():
     if agent == "hermes":
         # Hermes 有 send_message 工具
         return True, "Hermes send_message 工具可用"
+    if agent == "openclaw":
+        return True, "Openclaw send 命令可用"
+    if agent == "kimi-work":
+        return True, "Kimi Work 原生消息能力可用"
     # Claude Code / Kimi Code / Codex 等没有原生 IM，需要 cc-connect
     return False, f"{agent} 无原生 IM 能力，需安装 cc-connect"
 

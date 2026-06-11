@@ -12,12 +12,13 @@
 ## 特性
 
 - **跨 Agent 兼容** — 不绑定任何特定 AI Agent，Claude Code / Codex / Kimi Code / Openclaw / Hermes 均可使用
+- **原生定时任务优先** — Openclaw / Hermes / Claude Code Desktop / Codex App / Kimi Work 默认使用 Agent 自身 scheduled tasks/cron tasks，让任务在管理列表可见
 - **搜索矩阵** — 为每个监控实体配置多语言、多引擎搜索 query
 - **多后端去重** — 支持 hindsight、mem0、agentmemory、飞书文档、本地文件五种去重方式
 - **多渠道推送** — 飞书、企业微信、Telegram、QQ Bot、Webhook、Email、本地文件
 - **IM 能力自动探测** — 检测 Agent 是否具备原生推送能力，无则引导安装 [cc-connect](https://github.com/chenhg5/cc-connect)
 - **Dry Run 验证** — 任务创建前强制预跑，确保搜索质量和推送可用性
-- **人在回路** — 每个关键阶段设置 checkpoint，必须用户确认后才继续
+- **验收终点明确** — 试跑成功、用户确认 IM 收到、用户确认消息效果满意后才算完成
 
 ---
 
@@ -37,7 +38,7 @@ cp -r yours-auto-monitor ./skills/
 
 ### 2. 安装依赖工具
 
-至少安装一种搜索工具：
+英文互联网搜索在三种工具里选一种即可：
 
 ```bash
 # Brave Search CLI（推荐）
@@ -53,12 +54,20 @@ npm install -g @mendable/firecrawl-js
 pip install firecrawl-py
 ```
 
+中文互联网内容搜索优先使用 Agent Reach。安装前让 Agent 请求你的同意：
+
+```text
+帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md
+```
+
+如果你拒绝安装，skill 会 fallback 到当前 Agent 原生 `web_search`。
+
 ### 3. 配置 API Key
 
 在项目根目录或 Agent 配置目录创建 `.env`：
 
 ```bash
-# 搜索工具（至少配一种）
+# 英文搜索 provider（三选一）
 BRAVE_API_KEY=your_brave_key
 TAVILY_API_KEY=your_tavily_key
 FIRECRAWL_API_KEY=your_firecrawl_key
@@ -78,6 +87,7 @@ DEDUP_BACKEND=local
 cd yours-auto-monitor
 python3 scripts/env_probe.py
 python3 scripts/channel_probe.py
+python3 scripts/task_runtime_probe.py
 ```
 
 ### 5. 创建监控任务
@@ -97,7 +107,8 @@ Agent 会按以下流程执行：
 3. **Phase 2** — 检查工具链，补齐缺失依赖
 4. **Phase 2.5** — 配置推送渠道，测试可用性
 5. **Phase 3** — Dry Run 预跑，验证搜索质量和推送
-6. **Phase 4** — 创建周期性监控任务
+6. **Phase 4** — 声明 Agent 调度能力：原生 scheduled tasks 优先；CLI 环境展示平台方案并等用户同意
+7. **Phase 5** — 试跑任务，确认 IM 收到且消息效果满意
 
 ---
 
@@ -110,7 +121,7 @@ yours-auto-monitor/
 ├── scripts/
 │   ├── env_probe.py              # 工具链 + API key 探测
 │   ├── channel_probe.py          # IM 渠道能力探测
-│   ├── search_runner.py          # 执行搜索矩阵
+│   ├── task_runtime_probe.py     # Agent/平台定时任务能力探测
 │   ├── dedup_check.py            # URL 去重（多后端）
 │   └── test_push.py              # 推送渠道测试
 ├── templates/
@@ -124,11 +135,21 @@ yours-auto-monitor/
 
 ### 搜索工具
 
+英文互联网搜索三选一，不需要全部安装：
+
 | 工具 | 安装 | API Key | 适用场景 |
 |------|------|---------|---------|
-| Brave Search (`bx`) | `npm install -g brave-search` | `BRAVE_API_KEY` | 快速网页/新闻搜索 |
+| Brave Search (`bx`) | `npm install -g brave-search` | `BRAVE_API_KEY` 或 `bx` 自身配置 | 快速网页/新闻搜索 |
 | Tavily | `pip install tavily-python` | `TAVILY_API_KEY` | AI 搜索 + 内容提取 |
-| firecrawl | `npm install -g @mendable/firecrawl-js` | `FIRECRAWL_API_KEY` | 深度爬取单页全文 |
+| firecrawl | `npm install -g @mendable/firecrawl-js` 或 `pip install firecrawl-py` | `FIRECRAWL_API_KEY` | 深度爬取单页全文 |
+
+中文互联网内容搜索优先让用户批准安装 Agent Reach：
+
+```text
+帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md
+```
+
+用户拒绝时，fallback 到 Agent 原生 `web_search`。
 
 ### 推送渠道
 
@@ -201,11 +222,11 @@ python3 scripts/channel_probe.py
 python3 scripts/channel_probe.py --env-file /path/to/.env
 ```
 
-### search_runner.py — 执行搜索
+### task_runtime_probe.py — 探测定时任务运行时
 
 ```bash
-python3 scripts/search_runner.py matrix.json
-python3 scripts/search_runner.py matrix.json --dry-run --limit 3 --output ./results.json
+python3 scripts/task_runtime_probe.py
+python3 scripts/task_runtime_probe.py --agent codex-cli
 ```
 
 ### dedup_check.py — 去重检查
@@ -233,7 +254,7 @@ python3 scripts/test_push.py --channel local
 - **维度**：临床进展、交易动态、监管审批、财报
 - **频率**：每周一、四 9:00
 - **交付**：飞书 / 企业微信
-- **信源**：Brave + Tavily + 公司官网
+- **信源**：Brave/Tavily/firecrawl 三选一 + 公司官网 + Agent Reach（如需公众号/微博）
 
 ### 场景 B：技术领域舆情监控
 
@@ -241,7 +262,7 @@ python3 scripts/test_push.py --channel local
 - **维度**：论文发表、开源项目更新、融资新闻
 - **频率**：每日
 - **交付**：Telegram
-- **信源**：arXiv + GitHub Trending + Hacker News + Brave
+- **信源**：arXiv + GitHub Trending + Hacker News + Brave/Tavily/firecrawl 三选一
 
 ### 场景 C：竞品价格/产品监控
 
@@ -255,14 +276,17 @@ python3 scripts/test_push.py --channel local
 
 ## 跨 Agent 兼容性
 
-| Agent | 原生 IM | 推荐方案 |
-|-------|---------|---------|
-| Hermes | ✅ send_message | 直接使用 |
-| Openclaw | ✅ send | 直接使用 send；不可用时选 Webhook 或本地文件 |
-| Claude Code | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
-| Kimi Code | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
-| Codex | ❌ | 安装 [cc-connect](https://github.com/chenhg5/cc-connect) |
-| 其他 | — | Webhook 或本地文件 |
+| Agent | 原生定时任务 | 原生 IM | 推荐方案 |
+|-------|-------------|---------|---------|
+| Openclaw | ✅ | ✅ send | 定时任务用 Openclaw 原生列表；推送用 send |
+| Hermes | ✅ | ✅ send_message | 定时任务用 Hermes cronjob；推送用 send_message |
+| Claude Code Desktop | ✅ | ❌ | 定时任务用 Desktop Routines；推送用 cc-connect/Webhook |
+| Codex App | ✅ | ❌ | 定时任务用 Scheduled Automations；推送用 cc-connect/Webhook |
+| Kimi Work | ✅ | ✅ | 使用 Kimi Work 原生能力 |
+| Claude Code CLI | ❌ 本地持久化 | ❌ | macOS launchd / Windows Task Scheduler / Linux systemd；推送用 cc-connect/Webhook |
+| Kimi Code CLI | ❌ | ❌ | macOS launchd / Windows Task Scheduler / Linux systemd；推送用 cc-connect/Webhook |
+| Codex CLI | ❌ | ❌ | macOS launchd / Windows Task Scheduler / Linux systemd；推送用 cc-connect/Webhook |
+| 其他 | — | — | 先运行探测脚本；无原生能力时走平台原生调度 + Webhook/本地文件 |
 
 安装 cc-connect：
 
@@ -279,7 +303,7 @@ pip install cc-connect
 欢迎 Issue 和 PR。请确保：
 
 1. 不引入 Agent 特定的硬编码路径
-2. 所有新脚本支持 `--env-file` 参数
+2. 文档不得指向已删除的搜索聚合脚本用法
 3. 更新 SKILL.md 和 README.md 文档
 
 ---
