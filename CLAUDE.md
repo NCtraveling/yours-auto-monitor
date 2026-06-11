@@ -14,10 +14,12 @@ Me agent. Me remember pits. Me not bonk repo.
 - `药企名单 copy.md` may be duplicate, not conflict.
 - If user asks matrix preview, preview only. Do not write files, do not run tools.
 - `env_probe.py` pass means one real collection path, not every tool.
-- `search_runner.py` must match schema in `SKILL.md`.
+- No `search_runner.py` now. Do not bring it back.
+- English search pick one: firecrawl, Tavily, or Brave.
+- Chinese search ask install Agent Reach first. If no, use native `web_search`.
 - Direct URLs must not vanish. Runner should print/fetch them.
 - Cross queries may be grouped list/dict. Flatten before run.
-- Brave source is `brave`; Tavily source is `tavily`. No guessing from dict text.
+- Run `task_runtime_probe.py` before creating task. Native scheduler first.
 - `py_compile` makes `scripts/__pycache__`. Clean before status.
 - Keep paths neutral. No hardcoded agent home path.
 - Openclaw has `send`; if no send, use webhook or local.

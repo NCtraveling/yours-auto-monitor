@@ -96,7 +96,7 @@ def main():
     print(f"  {'✅' if tav_ok else '❌'} tavily-python: {'可用' if tav_ok else '未安装'}")
 
     # firecrawl
-    fc_ok, fc_detail = check_cmd("firecrawl", via_npx=True)
+    fc_ok, fc_detail = check_cmd("firecrawl")
     fc_py_ok = check_python_pkg("firecrawl")
     print(f"  {'✅' if fc_ok else '❌'} firecrawl CLI: {fc_detail if not fc_ok else '可用'}")
     print(f"  {'✅' if fc_py_ok else '❌'} firecrawl (Python): {'可用' if fc_py_ok else '未安装'}")
@@ -106,6 +106,10 @@ def main():
     # cc-connect
     cc_ok = check_cc_connect()
     print(f"  {'✅' if cc_ok else '❌'} cc-connect: {'可用' if cc_ok else '未安装 → https://github.com/chenhg5/cc-connect'}")
+
+    # Agent Reach
+    agent_reach_ok, agent_reach_detail = check_cmd("agent-reach")
+    print(f"  {'✅' if agent_reach_ok else '❌'} Agent Reach: {agent_reach_detail if not agent_reach_ok else '可用'}")
 
     # lark-cli
     lark_ok, lark_detail = check_cmd("lark")
@@ -145,14 +149,20 @@ def main():
     firecrawl_ready = fc_ok and bool(
         os.environ.get("FIRECRAWL_API_KEY") or os.environ.get("FIRECRAWL_API_URL")
     )
-    collection_ready = brave_ready or tavily_ready or firecrawl_ready
+    english_search_ready = brave_ready or tavily_ready or firecrawl_ready
 
-    print(f"\n{'✅ 至少一个采集工具就绪' if collection_ready else '⚠️ 无可用采集路径，请按 SKILL.md 安装指引补齐'}")
+    print(f"\n{'✅ 英文互联网搜索至少一个 provider 就绪' if english_search_ready else '⚠️ 英文互联网搜索缺少 provider，请在 firecrawl / Tavily / Brave Search 中选一种补齐'}")
     print(f"  Brave Search: {'✅ 可用' if brave_ready else '❌ 不可用'}")
     print(f"  Tavily: {'✅ 可用' if tavily_ready else '❌ 需要 tavily-python + TAVILY_API_KEY'}")
-    print(f"  firecrawl: {'✅ 可用' if firecrawl_ready else '❌ search_runner.py 需要 firecrawl CLI + FIRECRAWL_API_KEY 或 FIRECRAWL_API_URL'}")
+    print(f"  firecrawl: {'✅ 可用' if firecrawl_ready else '❌ 需要 firecrawl CLI + FIRECRAWL_API_KEY 或 FIRECRAWL_API_URL'}")
 
-    return 0 if collection_ready else 1
+    print("\n=== 中文互联网内容搜索 ===")
+    if agent_reach_ok:
+        print("  ✅ Agent Reach 可用：优先用于微信文章、微博、小红书等中文平台")
+    else:
+        print("  ⚠️ Agent Reach 未安装：需要先请求用户批准安装；用户拒绝时 fallback 到 Agent 原生 web_search")
+
+    return 0 if english_search_ready else 1
 
 
 if __name__ == "__main__":
