@@ -436,8 +436,6 @@ CLI 环境检查点模板：
 请确认是否按此方案创建。你回复同意后我再注册任务。
 ```
 
-🔴 **CHECKPOINT · 🛑 STOP**：展示上述方案确认模板，用户回复"同意"或"确认"后才注册任务。未获明确同意前不得写入 `launchd` plist、Windows Task Scheduler 或 systemd timer。
-
 生成 `runtime_command` 时，优先调用当前 Agent 的非交互 CLI 让它执行 `{task_name}_runbook.md`；若没有可靠非交互 CLI，则生成当前任务专用的轻量脚本，脚本只使用已选 `search_provider_en`、`zh_search_mode`、去重后端和推送渠道。不得复活或引用 `search_runner.py`。
 
 **`deliver` 字段规范**：
