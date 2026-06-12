@@ -36,7 +36,7 @@ git clone https://github.com/yourname/yours-auto-monitor.git ~/.hermes/skills/yo
 cp -r yours-auto-monitor ./skills/
 ```
 
-### 2. 安装依赖工具
+### 2. 安装依赖工具（非必要，Agent会自主执行）
 
 英文互联网搜索在三种工具里选一种即可：
 
@@ -54,7 +54,7 @@ npm install -g @mendable/firecrawl-js
 pip install firecrawl-py
 ```
 
-中文互联网内容搜索优先使用 Agent Reach。安装前让 Agent 请求你的同意：
+中文互联网内容搜索优先使用 Agent Reach。你的 Agent 会尝试自主安装，如同你发了下面的指令：
 
 ```text
 帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md
@@ -62,7 +62,7 @@ pip install firecrawl-py
 
 如果你拒绝安装，skill 会 fallback 到当前 Agent 原生 `web_search`。
 
-### 3. 配置 API Key
+### 3. 配置 API Key（非必要，Agent会自主执行）
 
 在项目根目录或 Agent 配置目录创建 `.env`：
 
@@ -77,11 +77,25 @@ WEBHOOK_URL=https://your-webhook.com/push
 TELEGRAM_BOT_TOKEN=your_token
 TELEGRAM_CHAT_ID=your_chat_id
 
-# 去重后端（默认 local）
+# 去重后端（默认 local，可选 local / lark-cli / agentmemory / mem0 / hindsight）
 DEDUP_BACKEND=local
 ```
 
-### 4. 运行探测脚本
+获取 API Key：
+
+- Brave: [获取 API Key（每月 1000 次查询免费）](https://api-dashboard.search.brave.com/app/keys)
+- Tavily: [获取 API Key（每月 1000 次调用免费）](https://app.tavily.com/home)
+- firecrawl: [获取 API Key](https://www.firecrawl.dev/app/api-keys)
+
+去重后端可选：
+
+- `local` — 本地文件（默认，无需安装）
+- `lark-cli` — 飞书文档/多维表格
+- `agentmemory` — SQLite 本地记忆
+- `mem0` — 跨会话长期记忆
+- `hindsight` — Agent 内置短期记忆
+
+### 4. 运行探测脚本（非必要，Agent会自主执行）
 
 ```bash
 cd yours-auto-monitor
