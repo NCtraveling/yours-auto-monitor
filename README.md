@@ -84,16 +84,16 @@ DEDUP_BACKEND=local
 获取 API Key：
 
 - Brave: [获取 API Key（每月 1000 次查询免费）](https://api-dashboard.search.brave.com/app/keys)
-- Tavily: [获取 API Key（每月 1000 次调用免费）](https://app.tavily.com/home)
-- firecrawl: [获取 API Key](https://www.firecrawl.dev/app/api-keys)
+- Tavily: [获取 API Key（每月 1000 免费 credits）](https://app.tavily.com/home)
+- firecrawl: [获取 API Key（每月 1000 免费 credits）](https://www.firecrawl.dev/app/api-keys)
 
 去重后端可选：
 
-- `local` — 本地文件（默认，无需安装）
+- `local` — 本地文件（默认，无需额外配置）
 - `lark-cli` — 飞书文档/多维表格
-- `agentmemory` — SQLite 本地记忆
-- `mem0` — 跨会话长期记忆
-- `hindsight` — Agent 内置短期记忆
+- `agentmemory` — Agent 记忆层社区爆品（MCP 生态明星项目）[(本地部署)](https://www.agent-memory.dev/)
+- `mem0` — AI记忆层顶流开源基础设施，[自主部署](https://github.com/mem0ai/mem0)或[云平台注册](https://app.mem0.ai/login)
+- `hindsight` — Agent事后反思学习范式，[docker部署](https://github.com/vectorize-io/hindsight)或[注册](https://ui.hindsight.vectorize.io/signup)
 
 ### 4. 运行探测脚本（非必要，Agent会自主执行）
 
@@ -112,7 +112,7 @@ python3 scripts/task_runtime_probe.py
 
 Openclaw 极简示例：
 
-> "使用 yours-auto-monitor：基于 ./docs 创建每周监控任务，输出 Markdown，先发到本地文件；如果可用，再用 send 推送摘要。"
+> "使用 yours-auto-monitor：基于 ./xxxx.md  ./xxxx.docx (需求文档) 创建每周监控任务，输出 Markdown，先发到本地文件；如果可用，再用 send 推送摘要。"
 
 Agent 会按以下流程执行：
 
@@ -157,11 +157,7 @@ yours-auto-monitor/
 | Tavily | `pip install tavily-python` | `TAVILY_API_KEY` | AI 搜索 + 内容提取 |
 | firecrawl | `npm install -g @mendable/firecrawl-js` 或 `pip install firecrawl-py` | `FIRECRAWL_API_KEY` | 深度爬取单页全文 |
 
-中文互联网内容搜索优先让用户批准安装 Agent Reach：
-
-```text
-帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md
-```
+中文互联网内容搜索优先让用户批准安装 [Agent Reach](https://github.com/Panniantong/Agent-Reach)（聚合式 Agent 访问互联网方案），
 
 用户拒绝时，fallback 到 Agent 原生 `web_search`。
 
@@ -302,12 +298,12 @@ python3 scripts/test_push.py --channel local
 | Codex CLI | ❌ | ❌ | macOS launchd / Windows Task Scheduler / Linux systemd；推送用 cc-connect/Webhook |
 | 其他 | — | — | 先运行探测脚本；无原生能力时走平台原生调度 + Webhook/本地文件 |
 
-安装 cc-connect：
+安装配置 [cc-connect](https://github.com/chenhg5/cc-connect)（AI编程助手多平台远程桥接工具）：
 
-```bash
-npm install -g cc-connect
-# 或
-pip install cc-connect
+🤖让你的 Agent：
+
+```text
+Follow https://raw.githubusercontent.com/chenhg5/cc-connect/refs/heads/main/INSTALL.md to install and configure cc-connect.
 ```
 
 ---

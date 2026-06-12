@@ -102,12 +102,15 @@ BRAVE_API_KEY:     ❌ 未找到
 
 ```bash
 # 适用于 Claude Code、Kimi Code、Codex 等
-npm install -g cc-connect
-# 或
-pip install cc-connect
-
+Follow https://raw.githubusercontent.com/chenhg5/cc-connect/refs/heads/main/INSTALL.md to install and configure cc-connect.
 # 配置 IM 连接（以飞书为例）
 cc-connect config --provider feishu --app-id YOUR_APP_ID --app-secret YOUR_APP_SECRET
+# 手动配置：
+mkdir -p ~/.cc-connect
+cp config.example.toml ~/.cc-connect/config.toml
+vim ~/.cc-connect/config.toml
+# 参考：
+https://github.com/chenhg5/cc-connect
 ```
 
 ### 检测脚本
