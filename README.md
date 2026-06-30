@@ -29,11 +29,12 @@
 ### 1. 安装
 
 ```bash
-# 克隆到 Agent skill 目录
-git clone https://github.com/yourname/yours-auto-monitor.git ~/.hermes/skills/yours-auto-monitor
+# 自动：
+## 告诉你的Agent：
+帮我安装这个skill：https://github.com/yourname/yours-auto-monitor.git
 
-# 或复制到项目 skill 目录
-cp -r yours-auto-monitor ./skills/
+# 手动：克隆到 Agent skill 目录
+git clone https://github.com/yourname/yours-auto-monitor.git ~/{.agent}/skills/yours-auto-monitor
 ```
 
 ### 2. 安装依赖（非必要，Agent 自主执行）
