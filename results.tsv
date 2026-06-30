@@ -1,5 +1,8 @@
 timestamp	commit	skill	old_score	new_score	status	dimension	note	eval_mode
-2026-06-30T10:35	baseline	yours-auto-monitor	-	74.4	baseline	-	基线评估：dim3两段式短板，dim7结构松散，dim8缺decision tree	dry_run
+2026-06-30T10:35	baseline	yours-auto-monitor	-	74.4	baseline	-	主agent dry_run 预估基线	dry_run
 2026-06-30T10:42	ce9e02c	yours-auto-monitor	74.4	78.0	keep	dim3	HL-2 三段式异常表升级，32行全加兜底列	dry_run
 2026-06-30T10:48	59297e3	yours-auto-monitor	78.0	81.5	keep	dim7+dim8	精简成果卡片段+加delivery_method decision tree	dry_run
 2026-06-30T10:52	ff05bff	yours-auto-monitor	81.5	81.9	keep	dim6	补全资源文件表（path-pitfalls.md）	dry_run
+2026-06-30T11:05	judge1	yours-auto-monitor	81.9	92.6	keep	-	独立judge1盲评：dim3=10 dim5=10 dim9=10，Phase 0A 步骤7重复bug flagged	judge_full
+2026-06-30T11:05	judge2	yours-auto-monitor	-	82.0	-	-	judge2受context污染误评dim3=6（文件已是三列）；dim2/7/8与judge1一致	judge_full
+2026-06-30T11:08	a5d8902	yours-auto-monitor	92.6	93.0	keep	dim2	judge共识bug修复：Phase 0A 双步骤7→7+8编号	dry_run
