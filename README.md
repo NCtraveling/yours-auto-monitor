@@ -54,7 +54,7 @@ npm install -g @mendable/firecrawl-js
 
 中文互联网内容搜索优先用 Agent Reach。Agent 会自主请求安装，拒绝时 fallback 到原生 `web_search`。
 
-可选：飞书文档下发方式需要 lark-cli：
+可选：飞书文档下发方式需要 [lark-cli](https://github.com/larksuite/cli/blob/main/README.zh.md)：
 
 ```bash
 npm install -g @larksuite/cli
