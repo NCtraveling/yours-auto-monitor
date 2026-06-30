@@ -646,40 +646,40 @@ for each entity in matrix:
 
 ## 异常与边界条件
 
-| 场景 | 触发条件 | 处理动作 |
-|---|---|---|
-| 英文 provider 缺失 | firecrawl / Tavily API / Brave Search 均不可用 | 告诉用户三选一即可，让用户选定后再引导安装配置 |
-| Agent Reach 缺失 | 中文互联网内容搜索需要微信文章、微博、小红书等平台 | 先请求用户批准安装 Agent Reach；用户拒绝时 fallback 到 Agent 原生 web_search |
-| API key 缺失 | `.env` 中对应 key 为空 | 提示用户获取 key 并写入 `.env` |
-| 安装命令失败 | npm/pip 返回非零退出码 | 切换备选安装方式：npm → npx；pip → pip3 / python3 -m pip；仍失败则展示手动安装步骤 |
-| 搜索返回空 | 所有 query 均无结果 | 扩大关键词范围，或降低过滤严格度 |
-| 结果全为旧闻 | 发布时间均超阈值 | 检查 query 是否含时间限定词，或切换信源 |
-| 用户资料路径不存在 | Phase 0A 中任一文件或目录无法读取 | 列出不可读路径，继续处理其余可读资料；若全部不可读，则要求用户重新提供路径 |
-| 资料字段冲突 | 多个文件给出不同频率、栏目或重点名单 | 展示冲突表，要求用户选择一个版本；确认前不得进入 Phase 1 |
-| 资料过大 | 实体超过 80 个或信源超过 120 个 | 按用户标注的“重点/优先”分组，先生成 priority=high 的矩阵，并询问是否分批监控 |
-| 公众号无 URL | 信源为微信公众号、微博账号或平台内账号 | 归入 `wechat_sources` / `platform_sources`，用搜索 query 监控；不得伪造网页 URL |
-| 单文件混合多种角色 | 同一 Markdown 同时包含公司、公众号、关键词、栏目 | 按标题层级拆成实体、信源、关键词、栏目四类；无法分类的条目放入待确认 |
-| 去重记录损坏 | processed_urls.txt 无法读取 | 重建空文件，下一周期自然恢复 |
-| 无原生调度能力 | task_runtime_probe.py 显示 `has_native_scheduler=false` | 检测 OS，展示 launchd / Task Scheduler / systemd user timer 方案，等用户同意后才创建 |
-| 任务创建失败 | Agent 原生调度或平台调度注册报错 | 检查 schedule 格式、运行命令、prompt 文件路径、脚本权限 |
-| 交付失败 | 推送返回错误 | 重试一次；仍失败则写本地文件并告警 |
-| 推送渠道未配置 | channel_probe.py 检测到 0 个可用渠道 | 强制进入 Phase 2.5，引导用户至少配置一个渠道或 webhook |
-| 测试推送失败 | 用户回复未收到测试消息 | 排查渠道配置、重发测试、或更换备选渠道 |
-| 多渠道部分失败 | 多选渠道中某个失败 | 记录失败渠道，其余渠道继续推送，任务不中断 |
-| webhook 返回非 2xx | POST 后 HTTP 状态码 ≥ 400 | 记录状态码和响应体，告诉用户检查接收端，任务继续 |
-| 用户拒绝测试推送 | 用户表示"不想测试"或"直接创建吧" | 显示风险警告：未验证推送可用性，可能导致任务运行后无法收到结果 |
-| 推送频道空 | 任务未设置 deliver 字段 | 拒绝创建，要求至少指定一个推送渠道或选择 "local" + webhook |
-| Agent 无 IM 能力 | channel_probe.py 检测到无原生 IM 且未安装 cc-connect | 引导安装 cc-connect，或选择 webhook / local |
-| 去重后端未配置 | `.env` 中 DEDUP_BACKEND 未设置 | 默认使用 local，并提示用户可选择其他后端 |
-| 用户不满意 IM 消息效果 | 用户确认收到但觉得格式/摘要/噪声不满意 | 按反馈调整模板、query 或过滤规则，重新试跑并请求确认 |
-| 重复资料文件 | Phase 0A 中发现文件名含 copy/副本/备份 或内容 MD5 相同 | 标记 duplicate_source，优先使用原始文件，跳过重复提取；若无法区分原始与副本，展示文件列表让用户指定 |
-| 近重复实体名 | entities 中出现简称与全称并存（如"诺辉" vs "诺辉健康"） | 合并为单一实体，保留最长正式名称，别名记入 aliases；若无法判断是否为同一实体，放入 conflicts 让用户确认 |
-| 泛行业无实体 | Phase 0/0A 后 entities 为空，仅有行业描述 | 标记 entity_scope=generic，追问用户补充 3-5 个重点实体；用户拒绝 → 确认按泛行业模式运行，cross_queries 主导，实体监控降级为可选 |
-| lark-cli 未安装 | 用户选择 `delivery_method=doc_link` 但 `which lark-cli` 无结果 | 询问用户是否安装（`npm install -g @larksuite/cli`）；拒绝 → 回退到 `direct` 或让用户重新选择 |
-| lark-cli 未授权 | `lark-cli auth status` 返回未登录 | 引导用户执行 `lark-cli auth login`，完成后重新检查 |
-| lark-cli 创建文档失败 | `lark-cli docs +create` 返回非零或无 document_id | 检查授权状态、网络、API 版本；重试一次后仍失败则提示用户检查 lark-cli 配置 |
-| 飞书文档权限设置失败 | `permission.public patch` 返回非零 | 文档已创建但权限未设置，告知用户手动设置或接受需登录阅读 |
-| doc_link 无配对 IM/Webhook | 用户选择 `delivery_method=doc_link`，但未选择可接收摘要+URL的交付渠道 | 提示需要至少一个 IM/Webhook 渠道，或选择 local |
+| 场景 | 触发条件 | 一线修复 | 仍失败兜底 |
+|---|---|---|---|
+| 英文 provider 缺失 | firecrawl / Tavily API / Brave Search 均不可用 | 告诉用户三选一，让用户选定后引导安装配置 | 缩小监控范围至纯中文信源，或改用 Agent 原生 web_search 搜索英文内容 |
+| Agent Reach 缺失 | 中文互联网内容搜索需要微信文章、微博、小红书等平台 | 请求用户批准安装 Agent Reach | 用户拒绝 → `zh_search_mode=agent_native_web_search`，不再追问 |
+| API key 缺失 | `.env` 中对应 key 为空 | 提示用户获取 key 并写入 `.env` | 切换到不需要 key 的 provider（如 Brave CLI 自带配置） |
+| 安装命令失败 | npm/pip 返回非零退出码 | 切换备选：npm → npx；pip → pip3 / python3 -m pip | 展示手动安装步骤，或跳过该工具改用其他 provider |
+| 搜索返回空 | 所有 query 均无结果 | 扩大关键词范围，降低过滤严格度 | 切换 search_provider_en 或补充 direct_urls 直接监控 |
+| 结果全为旧闻 | 发布时间均超阈值 | 检查 query 是否含时间限定词 | 切换信源或扩大时间窗口 |
+| 用户资料路径不存在 | Phase 0A 中任一文件或目录无法读取 | 列出不可读路径，继续处理其余可读资料 | 全部不可读 → 要求用户重新提供路径 |
+| 资料字段冲突 | 多个文件给出不同频率、栏目或重点名单 | 展示冲突表，要求用户选择一个版本 | 用户不选 → 暂停任务创建，标记 `conflicts` 待定 |
+| 资料过大 | 实体超过 80 个或信源超过 120 个 | 按优先级分组，先生成 priority=high 的矩阵 | 询问是否分批监控，低优先级实体延后 |
+| 公众号无 URL | 信源为微信公众号、微博账号或平台内账号 | 归入 `wechat_sources` / `platform_sources`，用搜索 query 监控 | 不得伪造网页 URL |
+| 单文件混合多种角色 | 同一 Markdown 同时包含公司、公众号、关键词、栏目 | 按标题层级拆成实体、信源、关键词、栏目四类 | 无法分类的条目放入待确认列表 |
+| 去重记录损坏 | processed_urls.txt 无法读取 | 重建空文件，下一周期自然恢复 | 切换 DEDUP_BACKEND 到 hindsight 或 local 其他路径 |
+| 无原生调度能力 | task_runtime_probe.py 显示 `has_native_scheduler=false` | 检测 OS，展示 launchd / Task Scheduler / systemd 方案 | 等用户同意后才创建；用户拒绝 → 仅生成 runbook 供手动执行 |
+| 任务创建失败 | Agent 原生调度或平台调度注册报错 | 检查 schedule 格式、运行命令、prompt 文件路径、脚本权限 | 降级为生成 runbook + 手动执行指引 |
+| 交付失败 | 推送返回错误 | 重试一次 | 仍失败 → 写本地文件并告警 |
+| 推送渠道未配置 | channel_probe.py 检测到 0 个可用渠道 | 强制进入 Phase 2.5，引导配置至少一个渠道 | 用户拒绝配置 → 仅 local 输出 |
+| 测试推送失败 | 用户回复未收到测试消息 | 排查渠道配置、重发测试 | 更换备选渠道或降级为 local |
+| 多渠道部分失败 | 多选渠道中某个失败 | 记录失败渠道，其余渠道继续推送 | 任务不中断；失败渠道下次运行重试 |
+| webhook 返回非 2xx | POST 后 HTTP 状态码 ≥ 400 | 记录状态码和响应体，告诉用户检查接收端 | 任务继续；持续失败则自动降级为 local 输出 |
+| 用户拒绝测试推送 | 用户表示"不想测试"或"直接创建吧" | 显示风险警告：未验证推送可用性 | 允许创建但标注 `unverified_push` 风险标记 |
+| 推送频道空 | 任务未设置 deliver 字段 | 拒绝创建，要求至少指定一个推送渠道 | 用户不选 → 默认 `local` |
+| Agent 无 IM 能力 | channel_probe.py 检测到无原生 IM 且未安装 cc-connect | 引导安装 cc-connect | 用户拒绝 → webhook / local |
+| 去重后端未配置 | `.env` 中 DEDUP_BACKEND 未设置 | 默认使用 local | 提示用户可选 hindsight / mem0 / agentmemory / lark |
+| 用户不满意 IM 消息效果 | 用户确认收到但觉得格式/摘要/噪声不满意 | 按反馈调整模板、query 或过滤规则 | 重新试跑并请求确认；反复不满意 → 切换 delivery_method |
+| 重复资料文件 | Phase 0A 中发现文件名含 copy/副本/备份 或内容 MD5 相同 | 标记 duplicate_source，优先使用原始文件 | 无法区分原始与副本 → 展示文件列表让用户指定 |
+| 近重复实体名 | entities 中出现简称与全称并存 | 合并为单一实体，保留最长正式名称 | 无法判断同一实体 → 放入 conflicts 让用户确认 |
+| 泛行业无实体 | Phase 0/0A 后 entities 为空，仅有行业描述 | 追问用户补充 3-5 个重点实体 | 用户拒绝 → `entity_scope=generic`，cross_queries 主导 |
+| lark-cli 未安装 | 用户选择 `delivery_method=doc_link` 但 `which lark-cli` 无结果 | 询问用户是否安装 | 拒绝 → 回退到 `direct` |
+| lark-cli 未授权 | `lark-cli auth status` 返回未登录 | 引导用户执行 `lark-cli auth login` | 授权失败 → 回退到 `direct` |
+| lark-cli 创建文档失败 | `lark-cli docs +create` 返回非零或无 document_id | 检查授权状态、网络、API 版本，重试一次 | 仍失败 → 回退到 `direct` 或 local 输出 |
+| 飞书文档权限设置失败 | `permission.public patch` 返回非零 | 文档已创建，告知用户手动设置 | 接受需登录阅读，或回退到 `direct` 推送全文 |
+| doc_link 无配对 IM/Webhook | 用户选择 `delivery_method=doc_link`，但未选交付渠道 | 提示需要至少一个 IM/Webhook 渠道 | 用户不选 → `local` 自行查看文档 |
 
 ---
 

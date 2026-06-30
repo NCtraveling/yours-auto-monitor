@@ -1,0 +1,2 @@
+timestamp	commit	skill	old_score	new_score	status	dimension	note	eval_mode
+2026-06-30T10:35	baseline	yours-auto-monitor	-	74.4	baseline	-	基线评估：dim3两段式短板，dim7结构松散，dim8缺decision tree	dry_run
