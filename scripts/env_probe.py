@@ -112,7 +112,7 @@ def main():
     print(f"  {'✅' if agent_reach_ok else '❌'} Agent Reach: {agent_reach_detail if not agent_reach_ok else '可用'}")
 
     # lark-cli
-    lark_ok, lark_detail = check_cmd("lark")
+    lark_ok, lark_detail = check_cmd("lark-cli")
     print(f"  {'✅' if lark_ok else '❌'} lark-cli: {lark_detail if not lark_ok else '可用'}")
 
     print("\n=== API Key 状态 ===")
