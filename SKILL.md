@@ -737,6 +737,7 @@ for each entity in matrix:
 | `scripts/channel_probe.py` | 检测可用推送渠道（IM + webhook + cc-connect）并引导配置 |
 | `scripts/test_push.py` | 测试推送渠道是否可用 |
 | `templates/result-card.html` | 任务创建成功后的可视化成果卡片 |
+| `references/path-pitfalls.md` | 路径中立性陷阱速查（硬编码路径反例） |
 
 ---
 
