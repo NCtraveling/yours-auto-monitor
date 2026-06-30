@@ -341,6 +341,8 @@ LARK_DEDUP_TABLE_ID=table_id_here
 6. 询问下发方式（delivery_method），二选一：
    - `direct`（默认）— 使用 Agent 原生 IM / cc-connect / Webhook 直接推送消息
    - `doc_link` — 使用 lark-cli 将完整报告存入飞书云文档，再向用户指定信道推送摘要+URL
+
+   **判断依据**：预估报告长度 > 4KB 或输出格式为「客观 R&D 简报」时，主动推荐 `doc_link`；短摘要或一行式输出用 `direct`。
 7. 若用户选择 `doc_link`：
    a. 检查 `lark-cli` 是否已安装（`which lark-cli`）
    b. 若未安装，询问用户是否安装：
@@ -775,23 +777,13 @@ for each entity in matrix:
 
 ## 成果卡片生成
 
-任务创建成功后，自动生成可视化成果卡片：
+任务创建成功后，可选生成可视化成果卡片：
 
 ```bash
-# 方法 A：用浏览器直接打开 HTML
-open templates/result-card.html
-
-# 方法 B：用 Python + playwright 截图（需先安装 playwright）
-python3 -c "
-from playwright.sync_api import sync_playwright
-with sync_playwright() as p:
-    b = p.chromium.launch()
-    page = b.new_page(viewport={'width':960,'height':1280})
-    page.goto('file://{SKILL_DIR}/templates/result-card.html')
-    page.wait_for_timeout(2000)
-    page.screenshot(path='/tmp/{task_name}-card.png', full_page=False)
-    b.close()
-"
+open templates/result-card.html  # 方法A：浏览器打开
+# 方法B：playwright 截图
+python3 -c "from playwright.sync_api import sync_playwright; ...
+  page.goto('file://{SKILL_DIR}/templates/result-card.html'); page.screenshot(path='/tmp/{task_name}-card.png')"
 ```
 
-卡片展示：任务名称、监控实体数、搜索矩阵规模、频率、交付渠道、下次执行时间。
+卡片展示：任务名称、监控实体数、搜索矩阵规模、频率、交付渠道、下发方式、下次执行时间。
